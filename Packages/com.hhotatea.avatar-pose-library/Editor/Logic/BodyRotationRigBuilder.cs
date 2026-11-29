@@ -594,6 +594,7 @@ namespace com.hhotatea.avatar_pose_library.logic
             }
 
             AddLayers(controller, poseLibrary, ResolveConstraintBindingPath(avatarRoot));
+            BodyRotationPivotCurveBuilder.AddPivotLayer(controller, poseLibrary, avatarRoot);
             return controller;
         }
 
