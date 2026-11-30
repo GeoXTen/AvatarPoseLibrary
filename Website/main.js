@@ -1,79 +1,112 @@
-// Features カルーセルの自動スクロールを削除。CSSで2×3グリッド配置を行います。
-const gitURL = 'https://api.github.com/repos/GeoXTen/AvatarPoseLibrary';
+const REPO_API = 'https://api.github.com/repos/GeoXTen/AvatarPoseLibrary';
+const DEFAULT_VPM_URL = 'https://geoxten.github.io/AvatarPoseLibrary/index.json';
 
 window.addEventListener('DOMContentLoaded', () => {
-  // ===== UnityPackageリンクの作成 =====
-  const btn = document.querySelector('.unity-download');
-  fetch(`${gitURL}/releases/latest`)
-    .then(res => {
-      if (!res.ok) throw new Error('failed to fetch release');
-      return res.json();
-    })
-    .then(data => {
-      const asset = data.assets.find(a => a.name.endsWith('.unitypackage'));
-      if (asset) {
-        btn.href = asset.browser_download_url;
-        btn.title = `Download ${asset.name}`;
+  // 1. Copy VPM JSON URL button
+  const copyBtn = document.getElementById('btn-copy-url');
+  const copyLabel = document.getElementById('copy-label');
+  if (copyBtn && copyLabel) {
+    let resetTimer = null;
+    copyBtn.addEventListener('click', async () => {
+      const url = copyBtn.getAttribute('data-url') || DEFAULT_VPM_URL;
+      try {
+        await navigator.clipboard.writeText(url);
+      } catch (_) {
+        const input = document.createElement('textarea');
+        input.value = url;
+        input.style.position = 'fixed';
+        input.style.opacity = '0';
+        document.body.appendChild(input);
+        input.select();
+        document.execCommand('copy');
+        document.body.removeChild(input);
+      }
+      copyBtn.classList.add('copied');
+      copyLabel.textContent = 'Copied VPM URL!';
+      clearTimeout(resetTimer);
+      resetTimer = setTimeout(() => {
+        copyBtn.classList.remove('copied');
+        copyLabel.textContent = 'Copy VPM JSON URL';
+      }, 2200);
+    });
+  }
+
+  // 2. Load live VPM listing metadata from index.json
+  fetch('index.json', { cache: 'no-store' })
+    .then(res => (res.ok ? res.json() : null))
+    .then(listing => {
+      if (!listing) return;
+
+      const listingUrl = listing.url || DEFAULT_VPM_URL;
+      const vpmUrlText = document.getElementById('vpm-url-text');
+      const addVccBtn = document.getElementById('btn-add-vcc');
+      const listingIdEl = document.getElementById('listing-id');
+
+      if (vpmUrlText) vpmUrlText.textContent = listingUrl;
+      if (copyBtn) copyBtn.setAttribute('data-url', listingUrl);
+      if (addVccBtn) addVccBtn.href = `vcc://vpm/addRepo?url=${encodeURIComponent(listingUrl)}`;
+      if (listingIdEl && listing.id) listingIdEl.textContent = listing.id;
+
+      const packages = listing.packages || {};
+      const pkgKeys = Object.keys(packages);
+      if (pkgKeys.length === 0) return;
+
+      const pkgId = pkgKeys[0];
+      const versions = packages[pkgId]?.versions || {};
+      const versionKeys = Object.keys(versions);
+      if (versionKeys.length === 0) return;
+
+      // Pick highest version key (lexicographic fallback for semver)
+      const latestKey = versionKeys.sort((a, b) => a.localeCompare(b, undefined, { numeric: true })).pop();
+      const pkg = versions[latestKey];
+      if (!pkg) return;
+
+      const versionPill = document.getElementById('latest-version-pill');
+      const pkgNameEl = document.getElementById('pkg-display-name');
+      const pkgIdEl = document.getElementById('pkg-id');
+      const pkgVerEl = document.getElementById('pkg-version');
+      const pkgDescEl = document.getElementById('pkg-desc');
+      const pkgZipLink = document.getElementById('pkg-zip-link');
+      const pkgDepsEl = document.getElementById('pkg-deps');
+
+      if (versionPill) versionPill.textContent = `VPM v${pkg.version}`;
+      if (pkgNameEl && pkg.displayName) pkgNameEl.textContent = pkg.displayName;
+      if (pkgIdEl && pkg.name) pkgIdEl.textContent = pkg.name;
+      if (pkgVerEl && pkg.version) pkgVerEl.textContent = `v${pkg.version}`;
+      if (pkgDescEl && pkg.description) pkgDescEl.textContent = pkg.description;
+      if (pkgZipLink && pkg.url) pkgZipLink.href = pkg.url;
+
+      if (pkgDepsEl && pkg.vpmDependencies) {
+        pkgDepsEl.innerHTML = '';
+        Object.entries(pkg.vpmDependencies).forEach(([depName, depVer]) => {
+          const span = document.createElement('span');
+          span.className = 'dep-chip';
+          span.textContent = `${depName} ${depVer}`;
+          pkgDepsEl.appendChild(span);
+        });
       }
     })
-    .catch(err => console.error('最新リリースの取得に失敗しました:', err));
+    .catch(err => console.warn('Could not load index.json:', err));
 
-  // ===== Booth ギャラリーの自動スクロール設定 =====
-  const boothCarousel = document.querySelector('.booth-gallery .carousel');
-  const boothTrack = boothCarousel.querySelector('.carousel-track');
-  let boothSpeed = 0.5;
-  let boothScroll = 0;
-
-  fetch('https://script.google.com/macros/s/AKfycbzexlBYViKpPiYe56DxKL9t1dkZ1L3-manto_9RXOueMdH78Kh0cSJQmyqDfSsf_Ek9/exec')
-    .then(res => {
-      if (!res.ok) throw new Error('products.json の取得に失敗');
-      return res.json();
-    })
-    .then(items => {
-      // ランダムにシャッフルして先頭15アイテムを選択
-      const shuffled = [...items].sort(() => 0.5 - Math.random());
-      const selected = shuffled.slice(0, 15);
-      // 同じ並びを複製して合計30アイテム
-      const list = [...selected, ...selected];
-
-      list.forEach(item => {
-        const a = document.createElement('a');
-        a.href = item.url;
-        a.target = '_blank';
-        a.className = 'gallery-item';
-
-        const img = document.createElement('img');
-        img.src = item.thumbnail;
-        img.alt = item.title;
-        a.appendChild(img);
-
-        const title = document.createElement('div');
-        title.className = 'title';
-        title.textContent = item.title;
-        a.appendChild(title);
-
-        boothTrack.appendChild(a);
-      });
-
-      // 15アイテムを1ページ分として幅を定義
-      const pageWidth = boothTrack.scrollWidth / 2;
-      function stepBooth() {
-        boothScroll += boothSpeed;
-        // 1.5ページ分を超えたら0.5ページ分の位置へジャンプ
-        if (boothScroll >= pageWidth * 1.5) {
-          boothScroll = pageWidth * 0.5;
+  // 3. Load latest GitHub Release for UnityPackage direct download & tag badge
+  const unityBtn = document.getElementById('btn-unitypackage');
+  const releasePill = document.getElementById('latest-release-pill');
+  fetch(`${REPO_API}/releases/latest`)
+    .then(res => (res.ok ? res.json() : null))
+    .then(release => {
+      if (!release) return;
+      if (releasePill && release.tag_name) {
+        releasePill.textContent = `Release ${release.tag_name}`;
+      }
+      if (unityBtn && Array.isArray(release.assets)) {
+        const unityAsset = release.assets.find(a => a.name.endsWith('.unitypackage'));
+        if (unityAsset) {
+          unityBtn.href = unityAsset.browser_download_url;
+          unityBtn.title = `Download ${unityAsset.name}`;
         }
-        boothCarousel.scrollLeft = boothScroll;
-        requestAnimationFrame(stepBooth);
       }
-      requestAnimationFrame(stepBooth);
-
-      // マウスホバーで一時停止／再開
-      boothCarousel.addEventListener('mouseenter', () => boothSpeed = 0.5);
-      boothCarousel.addEventListener('mouseleave', () => boothSpeed = 0.5);
     })
-    .catch(err => {
-      console.error(err);
-      boothTrack.innerHTML = '<p>商品の読み込みに失敗しました。</p>';
+    .catch(() => {
+      if (releasePill) releasePill.textContent = 'Latest Release';
     });
 });
