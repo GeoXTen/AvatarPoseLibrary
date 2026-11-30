@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta http-equiv="refresh" content="0; url=vcc://vpm/addRepo?url=https://geoxten.github.io/AvatarPoseLibrary/index.json">
+  <title>Add AvatarPoseLibrary (GeoXTen Mod) to VCC / ALCOM</title>
+  <link rel="icon" href="./icon.ico">
+  <link rel="stylesheet" href="./style.css">
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Zen+Kaku+Gothic+Antique:wght@400;500;700&display=swap" rel="stylesheet">
+  <style>
+    .add-page {
+      min-height: calc(100vh - 130px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 2.5rem 1.25rem;
+    }
+    .add-card {
+      width: 100%;
+      max-width: 560px;
+      background-color: var(--card-bg);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius);
+      padding: 2rem;
+      text-align: center;
+    }
+    .add-card h1 {
+      margin: 0 0 0.75rem;
+      font-size: 1.4rem;
+      color: var(--text-color);
+    }
+    .add-card p {
+      margin: 0 0 1.25rem;
+      color: var(--subtext-color);
+      font-size: 0.95rem;
+    }
+    .add-actions {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 0.75rem;
+      margin-bottom: 1.25rem;
+    }
+    .add-btn-primary {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 44px;
+      padding: 0 1.25rem;
+      border-radius: 8px;
+      background-color: var(--accent-color);
+      color: #0b1118;
+      font-weight: 700;
+      text-decoration: none;
+    }
+    .add-btn-primary:hover {
+      background-color: #96deff;
+    }
+    .add-btn-secondary {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 44px;
+      padding: 0 1.15rem;
+      border-radius: 8px;
+      border: 1px solid #3c4252;
+      color: var(--text-color);
+      text-decoration: none;
+      font-weight: 500;
+    }
+    .add-btn-secondary:hover {
+      border-color: var(--accent-color);
+      color: var(--accent-color);
+    }
+    .add-url-box {
+      display: block;
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 0.82rem;
+      color: var(--text-color);
+      background-color: var(--bg-color);
+      border: 1px solid var(--border-color);
+      border-radius: 6px;
+      padding: 0.65rem 0.75rem;
+      overflow-wrap: anywhere;
+    }
+  </style>
+</head>
+<body>
+  <header class="header">
+    <div class="container header-container">
+      <a class="logo" href="./">
+        <img src="./icon.ico" alt="" width="28" height="28" class="icon">
+        <span>AvatarPoseLibrary</span>
+      </a>
+      <nav>
+        <ul class="nav-links">
+          <li><a href="./">VPM Page</a></li>
+          <li><a href="https://github.com/GeoXTen/AvatarPoseLibrary">GitHub</a></li>
+        </ul>
+      </nav>
+    </div>
+  </header>
+
+  <main class="add-page">
+    <section class="add-card">
+      <h1>Opening VCC / ALCOM...</h1>
+      <p>
+        Adding <strong>AvatarPoseLibrary (GeoXTen Mod)</strong> VPM repository.
+        If your browser did not prompt automatically, click the button below.
+      </p>
+      <div class="add-actions">
+        <a
+          class="add-btn-primary"
+          href="vcc://vpm/addRepo?url=https://geoxten.github.io/AvatarPoseLibrary/index.json"
+        >
+          Open in VCC / ALCOM
+        </a>
+        <a class="add-btn-secondary" href="./">Back to VPM Page</a>
+      </div>
+      <code class="add-url-box">https://geoxten.github.io/AvatarPoseLibrary/index.json</code>
+    </section>
+  </main>
+
+  <script>
+    window.location.replace('vcc://vpm/addRepo?url=https://geoxten.github.io/AvatarPoseLibrary/index.json');
+  </script>
+</body>
+</html>

@@ -12,9 +12,9 @@
 
 専用の VPM リポジトリから **VRChat Creator Companion (VCC)** または **ALCOM** に追加すると、依存パッケージ（VRChat SDK / NDMF / Modular Avatar）を含めて自動で管理できます。
 
-- **VPM 追加ページ (Webpage):** https://geoxten.github.io/AvatarPoseLibrary/
-- **VPM リポジトリ JSON URL:** `https://geoxten.github.io/AvatarPoseLibrary/index.json`
-- **ワンクリック追加リンク (VCC / ALCOM):** `vcc://vpm/addRepo?url=https://geoxten.github.io/AvatarPoseLibrary/index.json`
+- **ワンクリック追加リンク (VCC / ALCOM):** [**Add to VCC / ALCOM（ワンクリック追加）**](https://geoxten.github.io/AvatarPoseLibrary/add.html)
+- **VPM 追加ページ (Webpage):** [https://geoxten.github.io/AvatarPoseLibrary/](https://geoxten.github.io/AvatarPoseLibrary/)
+- **VPM リポジトリ JSON URL:** [`https://geoxten.github.io/AvatarPoseLibrary/index.json`](https://geoxten.github.io/AvatarPoseLibrary/index.json)
 
 #### 手順
 1. [VPM ページ](https://geoxten.github.io/AvatarPoseLibrary/) を開いて **Add to VCC / ALCOM** をクリックする（または VCC / ALCOM の `Settings > Packages > Add Repository` に `https://geoxten.github.io/AvatarPoseLibrary/index.json` を追加）
@@ -37,10 +37,8 @@ vpm add repo https://geoxten.github.io/AvatarPoseLibrary/index.json
    "nadena.dev.ndmf": "1.7.9",
    "nadena.dev.modular-avatar": "1.12.5"
    ```
-2. 下記 URL から最新の `.unitypackage` を取得
-   ```text
-   https://github.com/GeoXTen/AvatarPoseLibrary/releases/latest/
-   ```
+2. 下記 URL から最新の `.unitypackage` を取得  
+   [https://github.com/GeoXTen/AvatarPoseLibrary/releases/latest/](https://github.com/GeoXTen/AvatarPoseLibrary/releases/latest/)
 3. 任意の Unity プロジェクトを開き、UnityPackage をドラッグ＆ドロップ
 4. 追加ファイルを確認し、**Import** をクリック
 
