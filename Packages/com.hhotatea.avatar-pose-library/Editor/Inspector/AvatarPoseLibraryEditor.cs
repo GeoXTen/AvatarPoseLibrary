@@ -37,7 +37,7 @@ namespace com.hhotatea.avatar_pose_library.editor
                            _openAllLabel, _closeAllLabel, _poseListLabel, _openLabel, _closeLabel,
                            _thumbnailAutoLabel, _animationClipLabel, _trackingLabel, _isLoopLabel,
                            _motionSpeedLabel, _dropBoxLabel, _poseThumbnailLabel, _posePreviewLabel,
-                           _enableHeightLabel, _enableSpeedLabel, _enableMirrorLabel, _enableFxLabel, _enablePoseSpace, _enableUseCache, _enableVariationLabel, _enableBodyRotationLabel,
+                           _enableHeightLabel, _enableSpeedLabel, _enableMirrorLabel, _enableFxLabel, _enablePoseSpace, _enableUseCache, _enableVariationLabel, _enableBodyRotationLabel, _poseTransitionDurationLabel, _categoryVariationSliderLabel,
                            _createCategoryMenu, _cutCategoryMenu, _deleteCategoryMenu,
                            _createPoseMenu, _cutPoseMenu, _deletePoseMenu, _clearPosesMenu,
                            _copyCategoryMenu, _pasteCategoryMenu, _pasteNewCategoryMenu,
@@ -55,6 +55,161 @@ namespace com.hhotatea.avatar_pose_library.editor
         private readonly Dictionary<string, AnimationClip> _lastClips = new();
         private readonly Dictionary<string, string> _animationWarm = new();
         private readonly Dictionary<string, bool> _foldout = new();
+        // Unity re-deserializes AvatarPoseLibrary on ApplyModifiedProperties(), which wipes
+        // non-serialized PoseCategory.Parameter / PoseEntry.Parameter properties back to null.
+        // Keep stable UI keys on the Editor instance so foldouts and thumbnail buffers survive edits.
+        private readonly List<string> _categoryKeys = new();
+        private readonly List<List<string>> _poseKeys = new();
+
+        private static string NewUiKey(string prefix) => $"{prefix}_{Guid.NewGuid().ToString("N").Substring(0, 8)}";
+
+        private void InsertCategoryKey(int index, bool defaultExpanded = false)
+        {
+            while (_categoryKeys.Count < index)
+            {
+                _categoryKeys.Add(NewUiKey("cat"));
+                _poseKeys.Add(new List<string>());
+            }
+            var key = NewUiKey("cat");
+            _categoryKeys.Insert(index, key);
+            _poseKeys.Insert(index, new List<string>());
+            _foldout[key] = defaultExpanded;
+        }
+
+        private void RemoveCategoryKey(int index)
+        {
+            if (index >= 0 && index < _categoryKeys.Count)
+            {
+                _foldout.Remove(_categoryKeys[index]);
+                _categoryKeys.RemoveAt(index);
+            }
+            if (index >= 0 && index < _poseKeys.Count)
+            {
+                _poseKeys.RemoveAt(index);
+            }
+        }
+
+        private void MoveCategoryKey(int oldIndex, int newIndex)
+        {
+            if (oldIndex < 0 || oldIndex >= _categoryKeys.Count || newIndex < 0 || newIndex >= _categoryKeys.Count) return;
+            var key = _categoryKeys[oldIndex];
+            _categoryKeys.RemoveAt(oldIndex);
+            _categoryKeys.Insert(newIndex, key);
+
+            if (oldIndex < _poseKeys.Count && newIndex <= _poseKeys.Count)
+            {
+                var pKeys = _poseKeys[oldIndex];
+                _poseKeys.RemoveAt(oldIndex);
+                _poseKeys.Insert(Mathf.Clamp(newIndex, 0, _poseKeys.Count), pKeys);
+            }
+        }
+
+        private void EnsurePoseKeyList(int catIdx)
+        {
+            while (_poseKeys.Count <= catIdx) _poseKeys.Add(new List<string>());
+        }
+
+        private void InsertPoseKey(int catIdx, int poseIdx, bool defaultExpanded = false)
+        {
+            EnsurePoseKeyList(catIdx);
+            var list = _poseKeys[catIdx];
+            while (list.Count < poseIdx) list.Add(NewUiKey("pose"));
+            var key = NewUiKey("pose");
+            list.Insert(poseIdx, key);
+            _foldout[key] = defaultExpanded;
+        }
+
+        private void RemovePoseKey(int catIdx, int poseIdx)
+        {
+            if (catIdx < 0 || catIdx >= _poseKeys.Count) return;
+            var list = _poseKeys[catIdx];
+            if (poseIdx >= 0 && poseIdx < list.Count)
+            {
+                list.RemoveAt(poseIdx);
+            }
+        }
+
+        private void MovePoseKey(int catIdx, int oldIndex, int newIndex)
+        {
+            if (catIdx < 0 || catIdx >= _poseKeys.Count) return;
+            var list = _poseKeys[catIdx];
+            if (oldIndex < 0 || oldIndex >= list.Count || newIndex < 0 || newIndex >= list.Count) return;
+            var key = list[oldIndex];
+            list.RemoveAt(oldIndex);
+            list.Insert(newIndex, key);
+        }
+
+        private void RestoreRuntimeKeys()
+        {
+            if (Data == null || Data.categories == null) return;
+
+            for (int c = 0; c < Data.categories.Count; c++)
+            {
+                var category = Data.categories[c];
+                if (category == null) continue;
+
+                if (c < _categoryKeys.Count)
+                {
+                    if (string.IsNullOrWhiteSpace(category.Parameter))
+                    {
+                        category.Parameter = _categoryKeys[c];
+                    }
+                    else
+                    {
+                        _categoryKeys[c] = category.Parameter;
+                    }
+                }
+                else
+                {
+                    var key = string.IsNullOrWhiteSpace(category.Parameter) ? NewUiKey("cat") : category.Parameter;
+                    category.Parameter = key;
+                    _categoryKeys.Add(key);
+                }
+
+                EnsurePoseKeyList(c);
+                var pKeys = _poseKeys[c];
+                var poses = category.poses;
+                if (poses == null) continue;
+
+                for (int p = 0; p < poses.Count; p++)
+                {
+                    var pose = poses[p];
+                    if (pose == null) continue;
+
+                    if (p < pKeys.Count)
+                    {
+                        if (string.IsNullOrWhiteSpace(pose.Parameter))
+                        {
+                            pose.Parameter = pKeys[p];
+                        }
+                        else
+                        {
+                            pKeys[p] = pose.Parameter;
+                        }
+                    }
+                    else
+                    {
+                        var key = string.IsNullOrWhiteSpace(pose.Parameter) ? NewUiKey("pose") : pose.Parameter;
+                        pose.Parameter = key;
+                        pKeys.Add(key);
+                    }
+                }
+
+                if (pKeys.Count > poses.Count)
+                {
+                    pKeys.RemoveRange(poses.Count, pKeys.Count - poses.Count);
+                }
+            }
+
+            if (_categoryKeys.Count > Data.categories.Count)
+            {
+                _categoryKeys.RemoveRange(Data.categories.Count, _categoryKeys.Count - Data.categories.Count);
+            }
+            if (_poseKeys.Count > Data.categories.Count)
+            {
+                _poseKeys.RemoveRange(Data.categories.Count, _poseKeys.Count - Data.categories.Count);
+            }
+        }
 
         Texture2D GetThumbnailBuffer(PoseEntry pose)
         {
@@ -150,29 +305,39 @@ namespace com.hhotatea.avatar_pose_library.editor
 
         void SyncBuffer()
         {
-            var ps = _thumbnails.Keys.ToList();
+            RestoreRuntimeKeys();
+
+            var activeKeys = new HashSet<string>();
             foreach (var category in Data.categories)
             {
                 foreach (var pose in category.poses)
                 {
                     var p = GetParameter(pose);
-                    ps.Remove(p);
+                    activeKeys.Add(p);
                     _thumbnails.TryAdd(p, null);
                     _lastClips.TryAdd(p, null);
                     _foldout.TryAdd(p, false);
                 }
                 var c = GetParameter(category);
+                activeKeys.Add(c);
                 _foldout.TryAdd(c, true);
             }
 
-            foreach (var p in ps)
+            foreach (var key in _thumbnails.Keys.ToList())
             {
-                if (_thumbnails.ContainsKey(p))
-                    _thumbnails.Remove(p);
-                if (_lastClips.ContainsKey(p))
-                    _lastClips.Remove(p);
-                if (_foldout.ContainsKey(p))
-                    _foldout.Remove(p);
+                if (!activeKeys.Contains(key))
+                {
+                    _thumbnails.Remove(key);
+                    _lastClips.Remove(key);
+                    _animationWarm.Remove(key);
+                }
+            }
+            foreach (var key in _foldout.Keys.ToList())
+            {
+                if (!activeKeys.Contains(key))
+                {
+                    _foldout.Remove(key);
+                }
             }
         }
 
@@ -182,10 +347,12 @@ namespace com.hhotatea.avatar_pose_library.editor
         private SerializedProperty FindData(string rel) => serializedObject.FindProperty($"data.{rel}");
         private void Apply(string undoLabel, Action body)
         {
+            RestoreRuntimeKeys();
             serializedObject.Update();
             Undo.RegisterCompleteObjectUndo(target, undoLabel);
             body();
             serializedObject.ApplyModifiedProperties();
+            RestoreRuntimeKeys();
         }
         #endregion
 
@@ -197,6 +364,8 @@ namespace com.hhotatea.avatar_pose_library.editor
             EnsureInitialData();
             SyncLibraryTags();
 
+            _categoryKeys.Clear();
+            _poseKeys.Clear();
             foreach (var category in Data.categories)
             {
                 foreach (var pose in category.poses)
@@ -206,6 +375,7 @@ namespace com.hhotatea.avatar_pose_library.editor
                 }
                 category.Parameter = "";
             }
+            RestoreRuntimeKeys();
 
             // 初期化時に、タグを合わせる
             SyncGlobalToggles(Data.name);
@@ -238,6 +408,16 @@ namespace com.hhotatea.avatar_pose_library.editor
             _enableUseCache = new(i.enableUseCache, i.enableUseCacheTooltip);
             _enableVariationLabel = new(i.enableVariationLabel, i.enableVariationTooltip);
             _enableBodyRotationLabel = new(i.enableBodyRotationLabel, i.enableBodyRotationTooltip);
+            _poseTransitionDurationLabel = new(
+                string.IsNullOrEmpty(i.poseTransitionDurationLabel) ? "Transition (s)" : i.poseTransitionDurationLabel,
+                string.IsNullOrEmpty(i.poseTransitionDurationTooltip)
+                    ? "Duration in seconds to blend smoothly when entering, switching, or exiting poses. Set to 0 for instant switching."
+                    : i.poseTransitionDurationTooltip);
+            _categoryVariationSliderLabel = new(
+                string.IsNullOrEmpty(i.categoryVariationSliderLabel) ? "Variation Slider" : i.categoryVariationSliderLabel,
+                string.IsNullOrEmpty(i.categoryVariationSliderTooltip)
+                    ? "Checked: Radial Slider inside this category's subfolder. Unchecked: Toggle buttons."
+                    : i.categoryVariationSliderTooltip);
             _poseThumbnailLabel = new("", i.poseThumbnailTooltip);
             _posePreviewLabel = new("", i.posePreviewTooltip);
             _createCategoryMenu = new(i.createCategoryLabel, i.createCategoryTooltip);
@@ -352,6 +532,7 @@ namespace com.hhotatea.avatar_pose_library.editor
             bool fxAnim = Data.enableFxAnimator;
             bool variation = Data.enableVariationSlider;
             bool bodyRotation = Data.enableBodyRotationParam;
+            float transitionDuration = Mathf.Max(0f, Data.poseTransitionDuration);
             bool presetApply = false;
 
             using (new GUILayout.HorizontalScope())
@@ -373,6 +554,14 @@ namespace com.hhotatea.avatar_pose_library.editor
             {
                 variation = EditorGUILayout.ToggleLeft(_enableVariationLabel, variation, GUILayout.MaxWidth(TextBoxWidth / 2));
                 presetApply = PresetMenu(GUILayout.MaxWidth(TextBoxWidth / 2));
+            }
+            using (new GUILayout.HorizontalScope())
+            {
+                var prevLabelWidth = EditorGUIUtility.labelWidth;
+                EditorGUIUtility.labelWidth = 100f;
+                transitionDuration = Mathf.Max(0f, EditorGUILayout.Slider(
+                    _poseTransitionDurationLabel, transitionDuration, 0f, 1.5f, GUILayout.MaxWidth(TextBoxWidth)));
+                EditorGUIUtility.labelWidth = prevLabelWidth;
             }
 
             if (Data.enableUseCache == true && useCache == false)
@@ -416,6 +605,7 @@ namespace com.hhotatea.avatar_pose_library.editor
                 fxAnim == Data.enableFxAnimator &&
                 variation == Data.enableVariationSlider &&
                 bodyRotation == Data.enableBodyRotationParam &&
+                Mathf.Approximately(transitionDuration, Data.poseTransitionDuration) &&
                 !presetApply) return;
             bool variationToggled = variation != Data.enableVariationSlider;
             Apply("Toggle Global Flags", () =>
@@ -434,6 +624,7 @@ namespace com.hhotatea.avatar_pose_library.editor
                     so.FindProperty("data.enableFxAnimator").boolValue = fxAnim;
                     so.FindProperty("data.enableVariationSlider").boolValue = variation;
                     so.FindProperty("data.enableBodyRotationParam").boolValue = bodyRotation;
+                    so.FindProperty("data.poseTransitionDuration").floatValue = transitionDuration;
                     so.ApplyModifiedProperties();
                 }
             });
@@ -483,6 +674,7 @@ namespace com.hhotatea.avatar_pose_library.editor
                 FindData("enableFxAnimator").boolValue = comp.data.enableFxAnimator;
                 FindData("enableVariationSlider").boolValue = comp.data.enableVariationSlider;
                 FindData("enableBodyRotationParam").boolValue = comp.data.enableBodyRotationParam;
+                FindData("poseTransitionDuration").floatValue = comp.data.poseTransitionDuration;
             });
         }
 
@@ -538,10 +730,8 @@ namespace com.hhotatea.avatar_pose_library.editor
 
                 onReorderCallbackWithDetails = (l, oldIndex, newIndex) =>
                 {
-                    var a = Data.categories[oldIndex].Parameter;
-                    var b = Data.categories[newIndex].Parameter;
-                    Data.categories[oldIndex].Parameter = b;
-                    Data.categories[newIndex].Parameter = a;
+                    MoveCategoryKey(oldIndex, newIndex);
+                    _poseLists.Clear();
                 },
 
                 onAddCallback = l => Apply("Add Category", () =>
@@ -552,16 +742,26 @@ namespace com.hhotatea.avatar_pose_library.editor
                     c.FindPropertyRelative("name").stringValue = DynamicVariables.Settings.Menu.category.title;
                     c.FindPropertyRelative("thumbnail").objectReferenceValue = DynamicVariables.Settings.Menu.category.thumbnail;
                     c.FindPropertyRelative("poses").arraySize = 0;
+                    var varProp = c.FindPropertyRelative("useVariationSlider");
+                    if (varProp != null) varProp.boolValue = true;
+                    InsertCategoryKey(i, defaultExpanded: false);
+                    while (_poseLists.Count < i) _poseLists.Add(null);
                     _poseLists.Insert(i, null);
                 }),
 
                 onRemoveCallback = l => Apply("Remove Category", () =>
                 {
-                    catProp.DeleteArrayElementAtIndex(l.index);
+                    int idx = l.index;
+                    catProp.DeleteArrayElementAtIndex(idx);
+                    RemoveCategoryKey(idx);
                     _poseLists.Clear();
                 }),
 
-                onChangedCallback = _ => serializedObject.ApplyModifiedProperties()
+                onChangedCallback = _ =>
+                {
+                    serializedObject.ApplyModifiedProperties();
+                    RestoreRuntimeKeys();
+                }
             };
         }
         #endregion
@@ -578,23 +778,28 @@ namespace com.hhotatea.avatar_pose_library.editor
 
                 onReorderCallbackWithDetails = (l, oldIndex, newIndex) =>
                 {
-                    var a = Data.categories[catIdx].poses[oldIndex].Parameter;
-                    var b = Data.categories[catIdx].poses[newIndex].Parameter;
-                    Data.categories[catIdx].poses[oldIndex].Parameter = b;
-                    Data.categories[catIdx].poses[newIndex].Parameter = a;
+                    MovePoseKey(catIdx, oldIndex, newIndex);
                 },
 
                 onAddCallback = l => Apply("Add Pose", () =>
                 {
+                    int newIdx = posesProp.arraySize;
                     AddPose(posesProp);
+                    InsertPoseKey(catIdx, newIdx, defaultExpanded: false);
                 }),
 
                 onRemoveCallback = l => Apply("Remove Pose", () =>
                 {
-                    posesProp.DeleteArrayElementAtIndex(l.index);
+                    int idx = l.index;
+                    posesProp.DeleteArrayElementAtIndex(idx);
+                    RemovePoseKey(catIdx, idx);
                 }),
 
-                onChangedCallback = _ => serializedObject.ApplyModifiedProperties()
+                onChangedCallback = _ =>
+                {
+                    serializedObject.ApplyModifiedProperties();
+                    RestoreRuntimeKeys();
+                }
             };
 
             while (_poseLists.Count <= catIdx) _poseLists.Add(null);
@@ -624,7 +829,12 @@ namespace com.hhotatea.avatar_pose_library.editor
                 {
                     if (CopyCategory(catIdx))
                     {
-                        Data.categories.RemoveAt(catIdx);
+                        Apply("Cut Category", () =>
+                        {
+                            Data.categories.RemoveAt(catIdx);
+                            RemoveCategoryKey(catIdx);
+                            _poseLists.Clear();
+                        });
                     }
                 });
                 if (IsValidJson(EditorGUIUtility.systemCopyBuffer) == JsonType.Category)
@@ -643,6 +853,8 @@ namespace com.hhotatea.avatar_pose_library.editor
                 menu.AddItem(_clearPosesMenu, false, () => Apply("Clear Pose", () =>
                 {
                     Data.categories[catIdx].poses = new List<PoseEntry>();
+                    EnsurePoseKeyList(catIdx);
+                    _poseKeys[catIdx].Clear();
                 }));
 
                 // トラッキング設定定義
@@ -740,6 +952,8 @@ namespace com.hhotatea.avatar_pose_library.editor
                             thumbnail = DynamicVariables.Settings.Menu.category.thumbnail,
                             poses = new List<PoseEntry>()
                         });
+                        InsertCategoryKey(catIdx + 1, defaultExpanded: false);
+                        _poseLists.Clear();
                     });
                 });
 
@@ -748,6 +962,8 @@ namespace com.hhotatea.avatar_pose_library.editor
                     Apply("Remove Category", () =>
                     {
                         Data.categories.RemoveAt(catIdx);
+                        RemoveCategoryKey(catIdx);
+                        _poseLists.Clear();
                     });
                 });
 
@@ -762,6 +978,7 @@ namespace com.hhotatea.avatar_pose_library.editor
             SerializedProperty name = cat.FindPropertyRelative("name");
             SerializedProperty icon = cat.FindPropertyRelative("thumbnail");
             SerializedProperty poses = cat.FindPropertyRelative("poses");
+            SerializedProperty useVarSlider = cat.FindPropertyRelative("useVariationSlider");
 
             float y = rect.y + Spacing;
             float thumbSz = _lineHeight * 5f;
@@ -777,11 +994,34 @@ namespace com.hhotatea.avatar_pose_library.editor
             if (newThumb != icon.objectReferenceValue) Apply("Edit Category Thumbnail", () => icon.objectReferenceValue = newThumb);
             GUI.Button(thumbRect, _categoryIconLabel, GUIStyle.none);
 
-            GUI.Label(new Rect(rect.x + Spacing * 2 + thumbSz, y + _lineHeight, 200, _lineHeight), _categoryTextLabel);
-            string catName = EditorGUI.TextField(new Rect(rect.x + Spacing * 2 + thumbSz, y + _lineHeight * 3,
-                                                           Mathf.Min(TextBoxWidth, nameArea - thumbSz - 15f), _lineHeight),
-                                                           name.stringValue);
-            if (catName != name.stringValue) Apply("Rename Category", () => name.stringValue = catName);
+            float fieldX = rect.x + Spacing * 2 + thumbSz;
+            float fieldW = Mathf.Min(TextBoxWidth, nameArea - thumbSz - 15f);
+            if (Data.enableVariationSlider && useVarSlider != null)
+            {
+                GUI.Label(new Rect(fieldX, y + _lineHeight * 0.4f, 200, _lineHeight), _categoryTextLabel);
+                string catName = EditorGUI.TextField(new Rect(fieldX, y + _lineHeight * 1.6f, fieldW, _lineHeight), name.stringValue);
+                if (catName != name.stringValue) Apply("Rename Category", () => name.stringValue = catName);
+
+                var toggleLabel = new GUIContent(
+                    useVarSlider.boolValue
+                        ? $"{_categoryVariationSliderLabel.text} (Radial)"
+                        : $"{_categoryVariationSliderLabel.text} (Off -> Toggles)",
+                    _categoryVariationSliderLabel.tooltip);
+                bool newUseVar = EditorGUI.ToggleLeft(
+                    new Rect(fieldX, y + _lineHeight * 3.2f, fieldW, _lineHeight),
+                    toggleLabel,
+                    useVarSlider.boolValue);
+                if (newUseVar != useVarSlider.boolValue)
+                {
+                    Apply("Toggle Category Variation Slider", () => useVarSlider.boolValue = newUseVar);
+                }
+            }
+            else
+            {
+                GUI.Label(new Rect(fieldX, y + _lineHeight, 200, _lineHeight), _categoryTextLabel);
+                string catName = EditorGUI.TextField(new Rect(fieldX, y + _lineHeight * 3, fieldW, _lineHeight), name.stringValue);
+                if (catName != name.stringValue) Apply("Rename Category", () => name.stringValue = catName);
+            }
 
             // 一括の開閉処理
             y += Mathf.Max(thumbSz, _lineHeight) + Spacing;
@@ -844,7 +1084,11 @@ namespace com.hhotatea.avatar_pose_library.editor
                 {
                     if (CopyPose(catIdx, poseIdx))
                     {
-                        Data.categories[catIdx].poses.RemoveAt(poseIdx);
+                        Apply("Cut Pose", () =>
+                        {
+                            Data.categories[catIdx].poses.RemoveAt(poseIdx);
+                            RemovePoseKey(catIdx, poseIdx);
+                        });
                     }
                 });
                 if (IsValidJson(EditorGUIUtility.systemCopyBuffer) == JsonType.Pose)
@@ -871,10 +1115,8 @@ namespace com.hhotatea.avatar_pose_library.editor
                     Apply("Add Pose", () =>
                     {
                         Data.categories[catIdx].poses.Insert(poseIdx + 1, newPose);
+                        InsertPoseKey(catIdx, poseIdx + 1, defaultExpanded: true);
                     });
-
-                    // 開いた状態で張り付ける
-                    SetFoldoutBuffer(newPose, true);
                 });
 
                 menu.AddItem(_deletePoseMenu, false, () =>
@@ -882,6 +1124,7 @@ namespace com.hhotatea.avatar_pose_library.editor
                     Apply("Remove Pose", () =>
                     {
                         Data.categories[catIdx].poses.RemoveAt(poseIdx);
+                        RemovePoseKey(catIdx, poseIdx);
                     });
                 });
 
@@ -1184,11 +1427,15 @@ namespace com.hhotatea.avatar_pose_library.editor
                     if (asNew)
                     {
                         Data.categories.Insert(catIdx + 1, newCat);
-
+                        InsertCategoryKey(catIdx + 1, defaultExpanded: false);
+                        _poseLists.Clear();
                     }
                     else
                     {
                         Data.categories[catIdx] = newCat;
+                        EnsurePoseKeyList(catIdx);
+                        _poseKeys[catIdx].Clear();
+                        _poseLists.Clear();
                     }
                 });
             }
@@ -1227,17 +1474,16 @@ namespace com.hhotatea.avatar_pose_library.editor
                     if (asNew)
                     {
                         Data.categories[catIdx].poses.Insert(poseIdx + 1, newPose);
-
-                        // 開いた状態で張り付ける
-                        SetFoldoutBuffer(newPose, true);
+                        InsertPoseKey(catIdx, poseIdx + 1, defaultExpanded: true);
                     }
                     else
                     {
                         var foldout = GetFoldoutBuffer(Data.categories[catIdx].poses[poseIdx]);
                         Data.categories[catIdx].poses[poseIdx] = newPose;
-
-                        // 開いた状態で張り付ける
-                        SetFoldoutBuffer(newPose, foldout);
+                        if (catIdx < _poseKeys.Count && poseIdx < _poseKeys[catIdx].Count)
+                        {
+                            _foldout[_poseKeys[catIdx][poseIdx]] = foldout;
+                        }
                     }
                 });
             }

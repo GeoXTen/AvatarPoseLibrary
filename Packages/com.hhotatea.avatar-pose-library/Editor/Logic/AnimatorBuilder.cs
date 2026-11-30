@@ -56,13 +56,40 @@ namespace com.hhotatea.avatar_pose_library.logic
                 resetTransition.canTransitionToSelf = false;
                 resetTransition.hasExitTime = false;
                 resetTransition.hasFixedDuration = true;
-                resetTransition.duration = 0.1f;
+                resetTransition.duration = Mathf.Max(0.1f, poseLibrary.poseTransitionDuration);
                 resetTransition.conditions = new AnimatorCondition[] {
                     new AnimatorCondition () {
                     mode = AnimatorConditionMode.If,
                     parameter = $"{ConstVariables.ResetParamPrefix}_{poseLibrary.Guid}",
                     }
                 };
+
+                bool hasAfterClip = false;
+                foreach (var category in poseLibrary.categories)
+                {
+                    foreach (var pose in category.poses)
+                    {
+                        if (pose != null && pose.afterAnimationClip != null)
+                        {
+                            hasAfterClip = true;
+                            break;
+                        }
+                    }
+                    if (hasAfterClip) break;
+                }
+
+                bool useAnyStateIdleExit = !hasAfterClip;
+                if (useAnyStateIdleExit)
+                {
+                    var idleExitTransition = layer.stateMachine.AddAnyStateTransition(defaultState);
+                    idleExitTransition.canTransitionToSelf = false;
+                    idleExitTransition.hasExitTime = false;
+                    idleExitTransition.exitTime = 0f;
+                    idleExitTransition.conditions = AnimationLayerBuilder.BuildIdleExitConditions(poseLibrary);
+                    AnimationLayerBuilder.ConfigurePoseTransition(
+                        idleExitTransition,
+                        Mathf.Max(0f, poseLibrary.poseTransitionDuration));
+                }
 
                 // ポーズのレイヤー追加
                 foreach (var category in poseLibrary.categories)
@@ -74,7 +101,8 @@ namespace com.hhotatea.avatar_pose_library.logic
                             // 体の回転はポーズへ焼き込まず、BodyRotationRigBuilder が
                             // アーマチュアの親 Transform を回して合成します。
                             false,
-                            poseLibrary.Guid);
+                            poseLibrary.Guid,
+                            useAnyStateIdleExit);
                     }
                 }
             }
@@ -135,9 +163,12 @@ namespace com.hhotatea.avatar_pose_library.logic
                 var defaultTransition = resetState.MakeTransition(defaultState, true);
 
                 Dictionary<string, AnimatorState> preResets = new();
-                foreach (var param in poseLibrary.Parameters)
+                var intParameters = poseLibrary.Parameters;
+                var variationParameters = poseLibrary.VariationParameters;
+
+                foreach (var param in intParameters)
                 {
-                    // 変数リセット用のステート
+                    // 変数リセット用のステート（通常トグル Int）
                     var preResetState = layer.stateMachine.AddState("PreReset" + param);
                     preResetState.writeDefaultValues = writeDefault;
                     preResetState.motion = MotionBuilder.FrameAnimation;
@@ -150,11 +181,62 @@ namespace com.hhotatea.avatar_pose_library.logic
                             value = 0,
                         });
                     }
-                    // Preからリセットへの遷移
-                    var bypassTransition = preResetState.MakeTransition(resetState, true);
-                    // Dictionaryに登録
+                    // PreReset は別パラメーターのポーズへ切り替えたときにも通るため、
+                    // Flag/OnPlay を 0 に落とさず Default へ戻します。
+                    preResetState.MakeTransition(defaultState, true);
                     preResets.Add(param, preResetState);
                 }
+
+                foreach (var varParam in variationParameters)
+                {
+                    // 変数リセット用のステート（カテゴリ別 Variation Slider Float）
+                    var preResetState = layer.stateMachine.AddState("PreReset" + varParam);
+                    preResetState.writeDefaultValues = writeDefault;
+                    preResetState.motion = MotionBuilder.FrameAnimation;
+                    {
+                        var resetParam = preResetState.AddSafeParameterDriver();
+                        resetParam.parameters.Add(new VRC_AvatarParameterDriver.Parameter
+                        {
+                            type = VRC_AvatarParameterDriver.ChangeType.Set,
+                            name = varParam,
+                            value = 0f,
+                        });
+                    }
+                    preResetState.MakeTransition(defaultState, true);
+                    preResets.Add(varParam, preResetState);
+                }
+
+                // すべてのポーズ（トグル Int・Variation Slider Float すべて）が解除され
+                // OnPlay が残っているときだけ Reset へ遷移し、Flag/OnPlay を 0 に戻します。
+                var idleToReset = defaultState.MakeTransition(resetState, false);
+                var idleConditions = new List<AnimatorCondition>
+                {
+                    new AnimatorCondition
+                    {
+                        mode = AnimatorConditionMode.Greater,
+                        parameter = $"{ConstVariables.OnPlayParamPrefix}_{poseLibrary.Guid}",
+                        threshold = 0.5f,
+                    }
+                };
+                foreach (var param in intParameters)
+                {
+                    idleConditions.Add(new AnimatorCondition
+                    {
+                        mode = AnimatorConditionMode.Equals,
+                        parameter = param,
+                        threshold = 0,
+                    });
+                }
+                foreach (var varParam in variationParameters)
+                {
+                    idleConditions.Add(new AnimatorCondition
+                    {
+                        mode = AnimatorConditionMode.Less,
+                        parameter = varParam,
+                        threshold = AnimationLayerBuilder.VariationIdleThreshold,
+                    });
+                }
+                idleToReset.conditions = idleConditions.ToArray();
 
                 // リセットへの遷移
                 var resetTransition = layer.stateMachine.AddAnyStateTransition(defaultState);
@@ -174,9 +256,10 @@ namespace com.hhotatea.avatar_pose_library.logic
                 {
                     foreach (var pose in category.poses)
                     {
+                        var paramKey = pose.UseVariationSlider ? pose.VariationParameter : pose.Parameter;
                         builder.AddParamLayer(
-                            layer, pose, poseLibrary.Parameters, poseLibrary.Guid,
-                            defaultState, resetState, preResets[pose.Parameter]);
+                            layer, pose, intParameters, variationParameters, poseLibrary.Guid,
+                            defaultState, resetState, preResets[paramKey]);
                     }
                 }
             }
@@ -227,6 +310,7 @@ namespace com.hhotatea.avatar_pose_library.logic
                 var actionOff = resetState.AddSafeStateMachineBehaviour<VRCPlayableLayerControl>();
                 actionOff.layer = VRC_PlayableLayerControl.BlendableLayer.Action;
                 actionOff.goalWeight = 0f;
+                actionOff.blendDuration = Mathf.Max(0f, poseLibrary.poseTransitionDuration);
 
                 // デフォルトへの遷移
                 var leftTransition = resetState.MakeTransition(defaultState, true);
@@ -236,7 +320,7 @@ namespace com.hhotatea.avatar_pose_library.logic
                 resetTransition.canTransitionToSelf = false;
                 resetTransition.hasExitTime = false;
                 resetTransition.hasFixedDuration = true;
-                resetTransition.duration = 0.1f;
+                resetTransition.duration = Mathf.Max(0.1f, poseLibrary.poseTransitionDuration);
                 resetTransition.conditions = new AnimatorCondition[] {
                     new AnimatorCondition () {
                     mode = AnimatorConditionMode.If,
@@ -365,13 +449,14 @@ namespace com.hhotatea.avatar_pose_library.logic
 
             foreach (var param in poseLibrary.Parameters)
             {
-                // パラメーター追加
+                // パラメーター追加（通常トグル Int）
                 result.AddParameter(param, AnimatorControllerParameterType.Int);
             }
 
-            if (poseLibrary.enableVariationSlider)
+            foreach (var varParam in poseLibrary.VariationParameters)
             {
-                result.AddParameter($"{ConstVariables.VariationParamPrefix}_{poseLibrary.Guid}", AnimatorControllerParameterType.Float);
+                // パラメーター追加（カテゴリ別 Variation Slider Float）
+                result.AddParameter(varParam, AnimatorControllerParameterType.Float);
             }
 
             // Tracking制御ノード

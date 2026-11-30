@@ -55,9 +55,13 @@ namespace com.hhotatea.avatar_pose_library.component
         public string enableUseCache = "Enable Use Cache";
         [Multiline] public string enableUseCacheTooltip = "キャッシュを使用してビルドを高速化する。";
         public string enableVariationLabel = "Enable Variation Slider";
-        [Multiline] public string enableVariationTooltip = "All poses are controlled by one radial slider (variation) instead of per-pose toggles. 0 = idle/reset, 1..N steps selects poses sequentially.";
+        [Multiline] public string enableVariationTooltip = "Allow per-category radial variation sliders. When enabled, toggle Variation Slider on each category to choose between a Radial Slider (checked) or Toggle list (unchecked).";
+        public string categoryVariationSliderLabel = "Variation Slider";
+        [Multiline] public string categoryVariationSliderTooltip = "Checked: show a Radial Slider inside this category's subfolder. Unchecked: show normal Toggle buttons inside this category's subfolder.";
         public string enableBodyRotationLabel = "Enable Body Rotation";
         [Multiline] public string enableBodyRotationTooltip = "ポーズの回転補正をVRChatメニューのラジアルで調整できるようにする。ポーズごとの設定角度が基準値になり、X/Z は左端、Y は中央が無補正。";
+        public string poseTransitionDurationLabel = "Transition (s)";
+        [Multiline] public string poseTransitionDurationTooltip = "Duration in seconds to blend smoothly when entering, switching, or exiting poses. Set to 0 for instant switching.";
 
         public string createCategoryLabel = "Create Category";
         [Multiline] public string createCategoryTooltip = "カテゴリーを新規作成。";

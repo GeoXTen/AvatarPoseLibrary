@@ -11,45 +11,32 @@ namespace com.hhotatea.avatar_pose_library.logic
             var result = new GameObject("");
             var parameters = result.AddComponent<ModularAvatarParameters>();
 
-            if (library.enableVariationSlider)
+            // カテゴリごとの Variation Slider 用 Float と通常トグル用 Int はすべて localOnly とし、
+            // AnimPoseParam が同期済みの AnimPoseFlag_{guid}_{0,1} へ集約することで
+            // スライダー数が増えても VRChat 同期パラメーターのビット消費を増やしません。
+            foreach (var varParam in library.VariationParameters)
             {
                 AddParameter(
                     parameters,
-                    Name(ConstVariables.VariationParamPrefix, library.Guid),
+                    varParam,
                     ParameterSyncType.Float,
-                    false,
+                    true,
                     0f,
-                    true);
-                // Flags still needed internally for Fx/Locomotion layer signalling but keep them localOnly when in variation mode
-                for (var index = 0; index < ConstVariables.PoseFlagCount; index++)
-                {
-                    AddParameter(
-                        parameters,
-                        $"{ConstVariables.FlagParamPrefix}_{library.Guid}_{index}",
-                        ParameterSyncType.Int,
-                        true);
-                }
-                // Legacy Int pose selectors are driven internally by variation driver — keep localOnly to save synced memory
-                foreach (var parameter in library.Parameters)
-                {
-                    AddParameter(parameters, parameter, ParameterSyncType.Int, true);
-                }
+                    false);
             }
-            else
-            {
-                foreach (var parameter in library.Parameters)
-                {
-                    AddParameter(parameters, parameter, ParameterSyncType.Int, true);
-                }
 
-                for (var index = 0; index < ConstVariables.PoseFlagCount; index++)
-                {
-                    AddParameter(
-                        parameters,
-                        $"{ConstVariables.FlagParamPrefix}_{library.Guid}_{index}",
-                        ParameterSyncType.Int,
-                        library.PoseCount < 1 << index * 8);
-                }
+            foreach (var parameter in library.Parameters)
+            {
+                AddParameter(parameters, parameter, ParameterSyncType.Int, true);
+            }
+
+            for (var index = 0; index < ConstVariables.PoseFlagCount; index++)
+            {
+                AddParameter(
+                    parameters,
+                    $"{ConstVariables.FlagParamPrefix}_{library.Guid}_{index}",
+                    ParameterSyncType.Int,
+                    library.PoseCount < 1 << index * 8);
             }
 
             if (library.enableHeightParam)

@@ -58,62 +58,56 @@ namespace com.hhotatea.avatar_pose_library.logic
             }
 
 
-            if (poseLibrary.enableVariationSlider)
+            // カテゴリごとのサブメニュー（サブフォルダ）を作成
+            // Enable Variation Slider が有効かつカテゴリの useVariationSlider が true の場合は
+            // そのサブフォルダ内に専用ラジアルスライダーを配置し、false の場合は通常のトグル一覧を配置します。
+            var varMenu = DynamicVariables.Settings.Menu.variation;
+            foreach (var category in poseLibrary.categories)
             {
-                // Variation mode: if single category, use category name (+count) like "Pose 1 (10)" so it matches inspector's [Category Name]
-                // If multiple categories, create one radial per category so each radial name == category name
-                var varMenu = DynamicVariables.Settings.Menu.variation;
-                if (poseLibrary.categories != null && poseLibrary.categories.Count == 1)
+                if (category == null) continue;
+
+                var folder = new GameObject(category.name);
+                folder.transform.SetParent(result.transform);
+                if (category.target != null)
                 {
-                    var cat = poseLibrary.categories[0];
-                    string catTitle = cat != null && !string.IsNullOrWhiteSpace(cat.name) ? cat.name : (varMenu != null && !string.IsNullOrWhiteSpace(varMenu.title) ? varMenu.title : "Pose Variation");
-                    // Append count if user hasn't already typed it like "Pose 1 (10)"
-                    if (cat != null && cat.poses != null && catTitle.IndexOf("(") < 0)
-                        catTitle = $"{catTitle} ({cat.poses.Count})";
-                    Texture2D thumb = varMenu != null ? varMenu.thumbnail : null;
-                    if (thumb == null) thumb = cat != null && cat.thumbnail ? cat.thumbnail : (poseLibrary.thumbnail ? poseLibrary.thumbnail : DynamicVariables.Settings.Menu.pose.thumbnail);
-                    string varParam = $"{ConstVariables.VariationParamPrefix}_{poseLibrary.Guid}";
-                    CreateRadialMenu(result.transform, catTitle, thumb, varParam);
+                    var installer = folder.AddComponent<ModularAvatarMenuInstaller>();
+                    installer.installTargetMenu = category.target;
                 }
-                else if (poseLibrary.categories != null && poseLibrary.categories.Count > 1)
+
+                var mFolder = folder.AddComponent<ModularAvatarMenuItem>();
+                mFolder.MenuSource = SubmenuSource.Children;
+                mFolder.Control.icon = category.thumbnail;
+                mFolder.Control.type = VRCExpressionsMenu.Control.ControlType.SubMenu;
+
+                if (poseLibrary.enableVariationSlider &&
+                    category.useVariationSlider &&
+                    !string.IsNullOrEmpty(category.VariationParameter))
                 {
-                    // Multiple categories: keep single global radial named after library (all poses flattened). Per-category radials would duplicate same param.
-                    string varTitle = !string.IsNullOrWhiteSpace(poseLibrary.name) ? poseLibrary.name : (varMenu != null && !string.IsNullOrWhiteSpace(varMenu.title) ? varMenu.title : "Pose Variation");
-                    Texture2D varThumb = varMenu != null ? varMenu.thumbnail : null;
-                    if (varThumb == null) varThumb = poseLibrary.thumbnail ? poseLibrary.thumbnail : DynamicVariables.Settings.Menu.pose.thumbnail;
-                    string varParam = $"{ConstVariables.VariationParamPrefix}_{poseLibrary.Guid}";
-                    CreateRadialMenu(result.transform, varTitle, varThumb, varParam);
+                    string catTitle = !string.IsNullOrWhiteSpace(category.name)
+                        ? category.name
+                        : (varMenu != null && !string.IsNullOrWhiteSpace(varMenu.title) ? varMenu.title : "Pose Variation");
+                    if (category.poses != null && catTitle.IndexOf("(") < 0)
+                    {
+                        catTitle = $"{catTitle} ({category.poses.Count})";
+                    }
+
+                    Texture2D thumb = varMenu != null ? varMenu.thumbnail : null;
+                    if (thumb == null)
+                    {
+                        thumb = category.thumbnail
+                            ? category.thumbnail
+                            : (poseLibrary.thumbnail ? poseLibrary.thumbnail : DynamicVariables.Settings.Menu.pose.thumbnail);
+                    }
+
+                    CreateRadialMenu(folder.transform, catTitle, thumb, category.VariationParameter);
                 }
                 else
                 {
-                    string varTitle = !string.IsNullOrWhiteSpace(poseLibrary.name) ? poseLibrary.name : (varMenu != null && !string.IsNullOrWhiteSpace(varMenu.title) ? varMenu.title : "Pose Variation");
-                    Texture2D varThumb = varMenu != null ? varMenu.thumbnail : null;
-                    if (varThumb == null) varThumb = poseLibrary.thumbnail ? poseLibrary.thumbnail : DynamicVariables.Settings.Menu.pose.thumbnail;
-                    string varParam = $"{ConstVariables.VariationParamPrefix}_{poseLibrary.Guid}";
-                    CreateRadialMenu(result.transform, varTitle, varThumb, varParam);
-                }
-            }
-            else
-            {
-                // メニューの構造を作る
-                foreach (var category in poseLibrary.categories)
-                {
-                    var folder = new GameObject(category.name);
-                    folder.transform.SetParent(result.transform);
-                    if (category.target != null)
-                    {
-                        var installer = folder.AddComponent<ModularAvatarMenuInstaller>();
-                        installer.installTargetMenu = category.target;
-                    }
-
-                    var mFolder = folder.AddComponent<ModularAvatarMenuItem>();
-                    mFolder.MenuSource = SubmenuSource.Children;
-                    mFolder.Control.icon = category.thumbnail;
-                    mFolder.Control.type = VRCExpressionsMenu.Control.ControlType.SubMenu;
-
-                    // 各ポーズステート
+                    // 各ポーズステート（通常トグル）
                     foreach (var pose in category.poses)
                     {
+                        if (pose == null) continue;
+
                         var item = new GameObject(pose.GetDisplayName(DynamicVariables.Settings.Menu.pose.title));
                         item.transform.SetParent(folder.transform);
                         if (pose.target != null)

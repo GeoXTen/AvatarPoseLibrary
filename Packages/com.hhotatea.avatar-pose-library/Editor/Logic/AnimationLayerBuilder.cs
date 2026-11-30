@@ -114,12 +114,12 @@ namespace com.hhotatea.avatar_pose_library.logic
                 name = $"{ConstVariables.AudioParamPrefix}_{poseLibrary.Guid}",
                 value = 1f,
             });
-            if (poseLibrary.enableVariationSlider)
+            foreach (var varParam in poseLibrary.VariationParameters)
             {
                 paramReset.parameters.Add(new VRC_AvatarParameterDriver.Parameter
                 {
                     type = VRC_AvatarParameterDriver.ChangeType.Set,
-                    name = $"{ConstVariables.VariationParamPrefix}_{poseLibrary.Guid}",
+                    name = varParam,
                     value = 0f,
                 });
             }
@@ -143,6 +143,7 @@ namespace com.hhotatea.avatar_pose_library.logic
             var action = resetState.AddSafeStateMachineBehaviour<VRCPlayableLayerControl>();
             action.layer = VRC_PlayableLayerControl.BlendableLayer.Action;
             action.goalWeight = 0f;
+            action.blendDuration = PoseTransitionDuration;
 
             var gesture = resetState.AddSafeStateMachineBehaviour<VRCPlayableLayerControl>();
             gesture.layer = VRC_PlayableLayerControl.BlendableLayer.Gesture;
@@ -565,44 +566,114 @@ namespace com.hhotatea.avatar_pose_library.logic
             configureOn(onCon);
         }
 
-        // Variation slider helpers
-        private bool IsVariationMode => poseLibrary_ != null && poseLibrary_.enableVariationSlider;
-        private string VariationParam(string guid) => $"{ConstVariables.VariationParamPrefix}_{guid}";
-        private (float low, float high, float shift) GetVariationInterval(PoseEntry pose, string guid)
+        // Pose transition helpers
+        public const float VariationIdleThreshold = 1f / 512f;
+
+        private float PoseTransitionDuration =>
+            poseLibrary_ != null ? Mathf.Max(0f, poseLibrary_.poseTransitionDuration) : 0f;
+
+        public static AnimatorCondition[] BuildIdleExitConditions(AvatarPoseData poseLibrary)
         {
-            int total = Mathf.Max(1, poseLibrary_?.PoseCount ?? 1);
-            float segment = 1f / total;
-            float shift = 1f / 512f;
-            float idleOffset = shift * 2f;
-            int idx = Mathf.Clamp(pose.Index - 1, 0, total - 1);
-            float low = idx * segment + idleOffset;
-            float high = (idx + 1) * segment + idleOffset;
-            if (high > 1f) high = 1f + shift;
-            return (low, high, shift);
+            var guid = poseLibrary.Guid;
+            var conditions = new AnimatorCondition[ConstVariables.PoseFlagCount];
+            for (int i = 0; i < ConstVariables.PoseFlagCount; i++)
+            {
+                conditions[i] = new AnimatorCondition
+                {
+                    mode = AnimatorConditionMode.Equals,
+                    parameter = $"{ConstVariables.FlagParamPrefix}_{guid}_{i}",
+                    threshold = 0,
+                };
+            }
+            return conditions;
         }
-        private AnimatorCondition[] VariationEntryConditions(PoseEntry pose, string guid)
+
+        private static AnimatorCondition[] IdleExitConditions(string guid)
         {
-            var (low, high, shift) = GetVariationInterval(pose, guid);
-            string vp = VariationParam(guid);
+            var conditions = new AnimatorCondition[ConstVariables.PoseFlagCount];
+            for (int i = 0; i < ConstVariables.PoseFlagCount; i++)
+            {
+                conditions[i] = new AnimatorCondition
+                {
+                    mode = AnimatorConditionMode.Equals,
+                    parameter = $"{ConstVariables.FlagParamPrefix}_{guid}_{i}",
+                    threshold = 0,
+                };
+            }
+            return conditions;
+        }
+
+        public static void ConfigurePoseTransition(
+            AnimatorStateTransition transition,
+            float duration,
+            TransitionInterruptionSource interruption = TransitionInterruptionSource.None)
+        {
+            transition.hasFixedDuration = true;
+            transition.duration = duration;
+            if (duration > 0f && interruption != TransitionInterruptionSource.None)
+            {
+                transition.interruptionSource = interruption;
+                transition.orderedInterruption = true;
+            }
+        }
+
+        // Per-category variation slider helpers
+        private static (float lowBound, float highBound, bool hasUpperBound) GetVariationBounds(PoseEntry pose)
+        {
+            int total = Mathf.Max(1, pose.VariationCount);
+            float usableRange = 1f - VariationIdleThreshold;
+            float segment = usableRange / total;
+            float hyst = Mathf.Min(VariationIdleThreshold, segment * 0.25f);
+            int idx = Mathf.Clamp(pose.VariationIndex, 0, total - 1);
+            float low = VariationIdleThreshold + idx * segment;
+            float high = VariationIdleThreshold + (idx + 1) * segment;
+            float lowBound = idx == 0 ? VariationIdleThreshold : low - hyst;
+            bool hasUpperBound = idx < total - 1;
+            float highBound = hasUpperBound ? high + hyst : 1.01f;
+            return (lowBound, highBound, hasUpperBound);
+        }
+
+        private static AnimatorCondition[] VariationEntryConditions(PoseEntry pose)
+        {
+            var (lowBound, highBound, hasUpperBound) = GetVariationBounds(pose);
+            string vp = pose.VariationParameter;
+            if (!hasUpperBound)
+            {
+                return new[]
+                {
+                    new AnimatorCondition { mode = AnimatorConditionMode.Greater, parameter = vp, threshold = lowBound }
+                };
+            }
             return new[]
             {
-                new AnimatorCondition { mode = AnimatorConditionMode.Greater, parameter = vp, threshold = low - shift },
-                new AnimatorCondition { mode = AnimatorConditionMode.Less, parameter = vp, threshold = high + shift }
+                new AnimatorCondition { mode = AnimatorConditionMode.Greater, parameter = vp, threshold = lowBound },
+                new AnimatorCondition { mode = AnimatorConditionMode.Less, parameter = vp, threshold = highBound }
             };
         }
-        private void AddVariationExitTransitions(AnimatorState poseState, AnimatorState target, PoseEntry pose, string guid)
+
+        private static void AddVariationExitTransitions(
+            AnimatorState poseState,
+            AnimatorState target,
+            PoseEntry pose,
+            float transitionDuration = 0f,
+            TransitionInterruptionSource interruption = TransitionInterruptionSource.None)
         {
-            var (low, high, shift) = GetVariationInterval(pose, guid);
-            string vp = VariationParam(guid);
+            var (lowBound, highBound, hasUpperBound) = GetVariationBounds(pose);
+            string vp = pose.VariationParameter;
             var t1 = poseState.MakeTransition(target, false);
-            t1.conditions = new[] { new AnimatorCondition { mode = AnimatorConditionMode.Less, parameter = vp, threshold = low - shift } };
-            var t2 = poseState.MakeTransition(target, false);
-            t2.conditions = new[] { new AnimatorCondition { mode = AnimatorConditionMode.Greater, parameter = vp, threshold = high + shift } };
+            t1.conditions = new[] { new AnimatorCondition { mode = AnimatorConditionMode.Less, parameter = vp, threshold = lowBound } };
+            ConfigurePoseTransition(t1, transitionDuration, interruption);
+            if (hasUpperBound)
+            {
+                var t2 = poseState.MakeTransition(target, false);
+                t2.conditions = new[] { new AnimatorCondition { mode = AnimatorConditionMode.Greater, parameter = vp, threshold = highBound } };
+                ConfigurePoseTransition(t2, transitionDuration, interruption);
+            }
         }
 
         public void AddParamLayer(
             AnimatorControllerLayer layer, PoseEntry pose,
-            List<string> parameters, string guid,
+            List<string> intParameters, List<string> variationParameters, string guid,
             AnimatorState defaultState, AnimatorState resetState, AnimatorState preResetState)
         {
             /*
@@ -648,10 +719,6 @@ namespace com.hhotatea.avatar_pose_library.logic
                     name = $"{ConstVariables.OnPlayParamPrefix}_{guid}",
                     value = 1f,
                 });
-                if (IsVariationMode)
-                {
-                    // Mirror current variation state into legacy Int/Flag for Fx/Locomotion layers driven by variation — driver already flag-set, keep add but also ensure OnPlay flag
-                }
                 if (poseLibrary_.suppressAdditiveAnimator)
                 {
                     var action = reserveState.AddSafeStateMachineBehaviour<VRCPlayableLayerControl>();
@@ -688,10 +755,32 @@ namespace com.hhotatea.avatar_pose_library.logic
             }
 
             // 遷移を作成
-            var joinTransition = defaultState.MakeTransition(reserveState, false);
-            if (IsVariationMode)
+            AnimatorState entryTarget = reserveState;
+            if (pose.beforeAnimationClip)
             {
-                joinTransition.conditions = VariationEntryConditions(pose, guid);
+                // beforeAnimationClip を持つポーズへ切り替えるときだけ 1 フレーム Flag=0 を出して
+                // Motion/FX レイヤーを Default 経由の Before ステートへ導きます。
+                var beforeResetState = layer.stateMachine.AddState("BeforeReset_" + pose.Value.ToString());
+                beforeResetState.motion = MotionBuilder.FrameAnimation;
+                beforeResetState.writeDefaultValues = writeDefault_;
+                var clearFlags = beforeResetState.AddSafeParameterDriver();
+                for (int i = 0; i < ConstVariables.PoseFlagCount; i++)
+                {
+                    clearFlags.parameters.Add(new VRC_AvatarParameterDriver.Parameter
+                    {
+                        type = VRC_AvatarParameterDriver.ChangeType.Set,
+                        name = $"{ConstVariables.FlagParamPrefix}_{guid}_{i}",
+                        value = 0,
+                    });
+                }
+                beforeResetState.MakeTransition(reserveState, true);
+                entryTarget = beforeResetState;
+            }
+
+            var joinTransition = defaultState.MakeTransition(entryTarget, false);
+            if (pose.UseVariationSlider)
+            {
+                joinTransition.conditions = VariationEntryConditions(pose);
             }
             else
             {
@@ -727,14 +816,15 @@ namespace com.hhotatea.avatar_pose_library.logic
                 reserveState.MakeTransition(poseState, true);
             }
 
-            // 脱出経路
-            if (IsVariationMode)
+            // 脱出経路: 別ポーズへ切り替えるときに Flag/OnPlay が一瞬 0 に落ちないよう
+            // Reset ではなく Default へ戻します（全パラメーターが 0 のときだけ Default -> Reset が発火）。
+            if (pose.UseVariationSlider)
             {
-                AddVariationExitTransitions(poseState, resetState, pose, guid);
+                AddVariationExitTransitions(poseState, defaultState, pose);
             }
             else
             {
-                var leftTransition = poseState.MakeTransition(resetState, false);
+                var leftTransition = poseState.MakeTransition(defaultState, false);
                 leftTransition.conditions = new[]
                 {
                     new AnimatorCondition
@@ -746,23 +836,35 @@ namespace com.hhotatea.avatar_pose_library.logic
                 };
             }
 
-            // パラメーターリストを作成 - skip in variation mode (variation slider exclusively selects, so non-zero other Ints are not used)
-            if (!IsVariationMode)
+            // 他パラメーター（別カテゴリのリクエスト：通常トグル Int や他カテゴリの Variation Slider）が
+            // 操作されたら自身のパラメーターを PreReset で 0 に戻してから Default 経由で新ポーズへ切り替えます。
+            foreach (var otherInt in intParameters)
             {
-                parameters.Remove(pose.Parameter);
-                foreach (var parameter in parameters)
+                if (otherInt == pose.Parameter) continue;
+                var preResetTransition = poseState.MakeTransition(preResetState, false);
+                preResetTransition.conditions = new[]
                 {
-                    var preResetTransition = poseState.MakeTransition(preResetState, false);
-                    preResetTransition.conditions = new[]
+                    new AnimatorCondition
                     {
-                        new AnimatorCondition
-                        {
-                            mode = AnimatorConditionMode.NotEqual,
-                            parameter = parameter,
-                            threshold = 0
-                        }
-                    };
-                }
+                        mode = AnimatorConditionMode.NotEqual,
+                        parameter = otherInt,
+                        threshold = 0
+                    }
+                };
+            }
+            foreach (var otherVar in variationParameters)
+            {
+                if (otherVar == pose.VariationParameter) continue;
+                var preResetTransition = poseState.MakeTransition(preResetState, false);
+                preResetTransition.conditions = new[]
+                {
+                    new AnimatorCondition
+                    {
+                        mode = AnimatorConditionMode.Greater,
+                        parameter = otherVar,
+                        threshold = VariationIdleThreshold
+                    }
+                };
             }
 
             if (!pose.tracking.loop)
@@ -912,22 +1014,15 @@ namespace com.hhotatea.avatar_pose_library.logic
                     poseState, pose.tracking.loop, guid);
             }
 
-            AnimatorCondition[] inTransition;
-            if (IsVariationMode)
+            AnimatorCondition[] inTransition = flags.Select((flag, i) => new AnimatorCondition
             {
-                inTransition = VariationEntryConditions(pose, guid);
-            }
-            else
-            {
-                inTransition = flags.Select((flag, i) => new AnimatorCondition
-                {
-                    mode = AnimatorConditionMode.Equals,
-                    parameter = $"{ConstVariables.FlagParamPrefix}_{guid}_{i}",
-                    threshold = flag,
-                }).ToArray();
-            }
+                mode = AnimatorConditionMode.Equals,
+                parameter = $"{ConstVariables.FlagParamPrefix}_{guid}_{i}",
+                threshold = flag,
+            }).ToArray();
 
             // 侵入経路
+            var transitionDuration = PoseTransitionDuration;
             if (pose.beforeAnimationClip)
             {
                 // メインステートの作成
@@ -940,6 +1035,7 @@ namespace com.hhotatea.avatar_pose_library.logic
                 // 遷移を作成
                 var joinTransition = defaultState.MakeTransition(beforeState, false);
                 joinTransition.conditions = inTransition;
+                ConfigurePoseTransition(joinTransition, transitionDuration);
 
                 // バイパスの作成
                 var bypassTransition = beforeState.MakeTransition(poseState, true);
@@ -949,20 +1045,27 @@ namespace com.hhotatea.avatar_pose_library.logic
                 var actionOn = beforeState.AddSafeStateMachineBehaviour<VRCPlayableLayerControl>();
                 actionOn.layer = VRC_PlayableLayerControl.BlendableLayer.Action;
                 actionOn.goalWeight = 1f;
+                actionOn.blendDuration = transitionDuration;
             }
             else
             {
-                // 遷移を作成
-                var joinTransition = defaultState.MakeTransition(poseState, false);
+                // ポーズ同士を Reset 経由せず直接クロスフェードさせるため AnyState から遷移します。
+                var joinTransition = layer.stateMachine.AddAnyStateTransition(poseState);
+                joinTransition.canTransitionToSelf = false;
+                joinTransition.hasExitTime = false;
+                joinTransition.exitTime = 0f;
                 joinTransition.conditions = inTransition;
+                ConfigurePoseTransition(joinTransition, transitionDuration);
 
                 // レイヤーの設定
                 var actionOn = poseState.AddSafeStateMachineBehaviour<VRCPlayableLayerControl>();
                 actionOn.layer = VRC_PlayableLayerControl.BlendableLayer.Action;
                 actionOn.goalWeight = 1f;
+                actionOn.blendDuration = transitionDuration;
             }
 
-            // 脱出経路
+            // 脱出経路: ポーズが完全に解除されたとき（Flag==0 / Variation==0）のみ Reset へ戻します。
+            var idleExitConditions = IdleExitConditions(guid);
             if (pose.afterAnimationClip)
             {
                 // メインステートの作成
@@ -973,24 +1076,8 @@ namespace com.hhotatea.avatar_pose_library.logic
                 afterState.motion = pose.afterAnimationClip.MakeFxAnim(pose.tracking.loop);
 
                 // 遷移を作成
-                if (IsVariationMode)
-                {
-                    AddVariationExitTransitions(poseState, afterState, pose, guid);
-                }
-                else
-                {
-                    for (int i = 0; i < flags.Length; i++)
-                    {
-                        var leftTransition = poseState.MakeTransition(afterState, false);
-                        leftTransition.conditions = new AnimatorCondition[] {
-                            new AnimatorCondition {
-                            mode = AnimatorConditionMode.NotEqual,
-                            parameter = $"{ConstVariables.FlagParamPrefix}_{guid}_{i}",
-                            threshold = flags[i],
-                            }
-                        };
-                    }
-                }
+                var leftTransition = poseState.MakeTransition(afterState, false);
+                leftTransition.conditions = idleExitConditions;
 
                 // バイパスを作成
                 var bypassTransition = afterState.MakeTransition(resetState, true);
@@ -999,24 +1086,9 @@ namespace com.hhotatea.avatar_pose_library.logic
             else
             {
                 // 遷移を作成
-                if (IsVariationMode)
-                {
-                    AddVariationExitTransitions(poseState, resetState, pose, guid);
-                }
-                else
-                {
-                    for (int i = 0; i < flags.Length; i++)
-                    {
-                        var leftTransition = poseState.MakeTransition(resetState, false);
-                        leftTransition.conditions = new AnimatorCondition[] {
-                            new AnimatorCondition {
-                            mode = AnimatorConditionMode.NotEqual,
-                            parameter = $"{ConstVariables.FlagParamPrefix}_{guid}_{i}",
-                            threshold = flags[i],
-                            }
-                        };
-                    }
-                }
+                var leftTransition = poseState.MakeTransition(resetState, false);
+                leftTransition.conditions = idleExitConditions;
+                ConfigurePoseTransition(leftTransition, transitionDuration);
             }
         }
 
@@ -1044,7 +1116,8 @@ namespace com.hhotatea.avatar_pose_library.logic
             AnimatorState defaultState,
             bool height, bool speed, bool mirror,
             bool rotation,
-            string guid)
+            string guid,
+            bool useAnyStateIdleExit = false)
         {
             bool isMove = MotionBuilder.IsMoveAnimation(pose.animationClip);
             var flags = pose.GetAnimatorFlag();
@@ -1068,7 +1141,15 @@ namespace com.hhotatea.avatar_pose_library.logic
                     poseState, pose.tracking.loop, guid);
             }
 
+            AnimatorCondition[] entryConditions = flags.Select((flag, i) => new AnimatorCondition
+            {
+                mode = AnimatorConditionMode.Equals,
+                parameter = $"{ConstVariables.FlagParamPrefix}_{guid}_{i}",
+                threshold = flag
+            }).ToArray();
+
             // 侵入経路
+            var transitionDuration = PoseTransitionDuration;
             if (pose.beforeAnimationClip)
             {
                 var beforeState = layer.stateMachine.AddState("Before_" + pose.Value.ToString());
@@ -1080,15 +1161,8 @@ namespace com.hhotatea.avatar_pose_library.logic
 
                 // 遷移を作成
                 var joinTransition = defaultState.MakeTransition(beforeState, false);
-                if (IsVariationMode)
-                    joinTransition.conditions = VariationEntryConditions(pose, guid);
-                else
-                    joinTransition.conditions = flags.Select((flag, i) => new AnimatorCondition
-                    {
-                        mode = AnimatorConditionMode.Equals,
-                        parameter = $"{ConstVariables.FlagParamPrefix}_{guid}_{i}",
-                        threshold = flag
-                    }).ToArray();
+                joinTransition.conditions = entryConditions;
+                ConfigurePoseTransition(joinTransition, transitionDuration);
 
                 // バイパスの作成
                 var bypassTransition = beforeState.MakeTransition(poseState, true);
@@ -1096,20 +1170,16 @@ namespace com.hhotatea.avatar_pose_library.logic
             }
             else
             {
-                // 遷移を作成
-                var joinTransition = defaultState.MakeTransition(poseState, false);
-                if (IsVariationMode)
-                    joinTransition.conditions = VariationEntryConditions(pose, guid);
-                else
-                    joinTransition.conditions = flags.Select((flag, i) => new AnimatorCondition
-                    {
-                        mode = AnimatorConditionMode.Equals,
-                        parameter = $"{ConstVariables.FlagParamPrefix}_{guid}_{i}",
-                        threshold = flag
-                    }).ToArray();
+                // ポーズ同士を Default 経由せず直接クロスフェードさせるため AnyState から遷移します。
+                var joinTransition = layer.stateMachine.AddAnyStateTransition(poseState);
+                joinTransition.canTransitionToSelf = false;
+                joinTransition.hasExitTime = false;
+                joinTransition.exitTime = 0f;
+                joinTransition.conditions = entryConditions;
+                ConfigurePoseTransition(joinTransition, transitionDuration);
             }
 
-            // 脱出経路
+            // 脱出経路: ポーズ解除時（Flag==0 / Variation==0）のみ Default（または After）へ戻します。
             if (pose.afterAnimationClip)
             {
                 // メインステートの作成
@@ -1121,46 +1191,20 @@ namespace com.hhotatea.avatar_pose_library.logic
                     pose.tracking.loop, height, speed, guid, rotation, Vector3.zero);
 
                 // 遷移を作成
-                if (IsVariationMode)
-                    AddVariationExitTransitions(poseState, afterState, pose, guid);
-                else
-                {
-                    for (int i = 0; i < flags.Length; i++)
-                    {
-                        var leftTransition = poseState.MakeTransition(afterState, false);
-                        leftTransition.conditions = new AnimatorCondition[] {
-                            new AnimatorCondition {
-                            mode = AnimatorConditionMode.NotEqual,
-                            parameter = $"{ConstVariables.FlagParamPrefix}_{guid}_{i}",
-                            threshold = flags[i],
-                            }
-                        };
-                    }
-                }
+                var leftTransition = poseState.MakeTransition(afterState, false);
+                leftTransition.conditions = IdleExitConditions(guid);
+                ConfigurePoseTransition(leftTransition, transitionDuration);
 
                 // バイパスを作成
                 var bypassTransition = afterState.MakeTransition(defaultState, true);
-                bypassTransition.duration = 0.1f;
+                ConfigurePoseTransition(bypassTransition, Mathf.Max(0.1f, transitionDuration));
             }
-            else
+            else if (!useAnyStateIdleExit)
             {
                 // 遷移を作成
-                if (IsVariationMode)
-                    AddVariationExitTransitions(poseState, defaultState, pose, guid);
-                else
-                {
-                    for (int i = 0; i < flags.Length; i++)
-                    {
-                        var leftTransition = poseState.MakeTransition(defaultState, false);
-                        leftTransition.conditions = new AnimatorCondition[] {
-                            new AnimatorCondition {
-                            mode = AnimatorConditionMode.NotEqual,
-                            parameter = $"{ConstVariables.FlagParamPrefix}_{guid}_{i}",
-                            threshold = flags[i],
-                            }
-                        };
-                    }
-                }
+                var leftTransition = poseState.MakeTransition(defaultState, false);
+                leftTransition.conditions = IdleExitConditions(guid);
+                ConfigurePoseTransition(leftTransition, transitionDuration);
             }
         }
     }

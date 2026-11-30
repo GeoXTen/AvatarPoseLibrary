@@ -41,6 +41,12 @@ namespace com.hhotatea.avatar_pose_library.model
         public int Value { get; set; }
         public int Index { get; set; }
 
+        // Variation Slider を使用するカテゴリに属する場合のパラメーター名とカテゴリ内位置。
+        public string VariationParameter { get; set; }
+        public int VariationIndex { get; set; }
+        public int VariationCount { get; set; }
+        public bool UseVariationSlider => !string.IsNullOrEmpty(VariationParameter);
+
         public string GetDisplayName(string defaultName)
         {
             if (!string.IsNullOrEmpty(name)) return name;
@@ -66,8 +72,14 @@ namespace com.hhotatea.avatar_pose_library.model
         public List<PoseEntry> poses = new List<PoseEntry>();
         public VRCExpressionsMenu target;
 
+        // Enable Variation Slider が有効なとき、このカテゴリをラジアルスライダーにするか（false なら通常のトグル一覧）。
+        public bool useVariationSlider = true;
+
         // このカテゴリ内のポーズで共有する生成済みパラメーター名。
         public string Parameter { get; set; }
+
+        // Variation Slider 使用時にこのカテゴリへ割り当てられる Float パラメーター名。
+        public string VariationParameter { get; set; }
     }
 
     [Serializable]
@@ -95,6 +107,9 @@ namespace com.hhotatea.avatar_pose_library.model
         // クリップ数はポーズ数に依存しません。
         public bool enableBodyRotationParam;
 
+        // ポーズの切り替え・開始・終了時のブレンド時間（秒）。0 で即時切り替え。
+        public float poseTransitionDuration = 0.35f;
+
         public string parameterOverride = "";
 
         [Tooltip("Throws a test exception during the APL build pipeline.")]
@@ -110,6 +125,12 @@ namespace com.hhotatea.avatar_pose_library.model
         public List<string> Parameters => Categories
             .SelectMany(category => category.poses ?? Enumerable.Empty<PoseEntry>())
             .Select(pose => pose?.Parameter)
+            .Where(parameter => !string.IsNullOrEmpty(parameter))
+            .Distinct()
+            .ToList();
+
+        public List<string> VariationParameters => Categories
+            .Select(category => category.VariationParameter)
             .Where(parameter => !string.IsNullOrEmpty(parameter))
             .Distinct()
             .ToList();
@@ -131,26 +152,49 @@ namespace com.hhotatea.avatar_pose_library.model
             var value = ConstVariables.MaxAnimationState + 1;
             var poseIndex = 1;
             var parameterName = "";
+            var categoryIndex = 0;
 
             foreach (var category in Categories)
             {
-                foreach (var pose in category.poses ?? Enumerable.Empty<PoseEntry>())
+                var poses = (category.poses ?? Enumerable.Empty<PoseEntry>())
+                    .Where(pose => pose != null)
+                    .ToList();
+                bool catUsesVariation = enableVariationSlider && category.useVariationSlider && poses.Count > 0;
+                category.VariationParameter = catUsesVariation
+                    ? $"{ConstVariables.VariationParamPrefix}_{Guid}_{categoryIndex}"
+                    : null;
+
+                int variationIdx = 0;
+                foreach (var pose in poses)
                 {
-                    if (pose == null)
+                    if (catUsesVariation)
                     {
-                        continue;
+                        pose.Parameter = null;
+                        pose.VariationParameter = category.VariationParameter;
+                        pose.VariationIndex = variationIdx++;
+                        pose.VariationCount = poses.Count;
+                        pose.Value = poseIndex;
+                        pose.Index = poseIndex++;
                     }
-
-                    if (value > ConstVariables.MaxAnimationState)
+                    else
                     {
-                        parameterName = $"AnimPose_{Guid}_{poseIndex}";
-                        value = 1;
-                    }
+                        pose.VariationParameter = null;
+                        pose.VariationIndex = 0;
+                        pose.VariationCount = 0;
 
-                    pose.Parameter = parameterName;
-                    pose.Value = value++;
-                    pose.Index = poseIndex++;
+                        if (value > ConstVariables.MaxAnimationState)
+                        {
+                            parameterName = $"AnimPose_{Guid}_{poseIndex}";
+                            value = 1;
+                        }
+
+                        pose.Parameter = parameterName;
+                        pose.Value = value++;
+                        pose.Index = poseIndex++;
+                    }
                 }
+
+                categoryIndex++;
             }
 
             return this;
@@ -227,6 +271,7 @@ namespace com.hhotatea.avatar_pose_library.model
             suppressAdditiveAnimator = source.suppressAdditiveAnimator;
             enableVariationSlider = source.enableVariationSlider;
             enableBodyRotationParam = source.enableBodyRotationParam;
+            poseTransitionDuration = source.poseTransitionDuration;
             parameterOverride = source.parameterOverride;
         }
 
