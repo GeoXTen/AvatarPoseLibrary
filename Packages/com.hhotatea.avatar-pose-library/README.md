@@ -2,7 +2,7 @@
 
 **AvatarPoseLibrary (APL)** は、Unity 上で VRChat 向けのアバター用ポーズを管理・適用するためのツールです。アバターのポーズを効率的に制御し、VRChat アバターの制作やカスタマイズを支援します。
 
-> **Original Author:** このパッケージは [HhotateA / ほたてねこまじん](https://github.com/HhotateA/AvatarPoseLibrary) 氏が開発した **AvatarPoseLibrary** をベースにしたフォーク（GeoXTen Mod / `v1.2.45`）です。オリジナルの開発支援は [BOOTH Donation](https://hhotatea.booth.pm/items/6902222) をご利用ください。
+> **Original Author:** このパッケージは [HhotateA / ほたてねこまじん](https://github.com/HhotateA/AvatarPoseLibrary) 氏が開発した **AvatarPoseLibrary** をベースにしたフォーク（GeoXTen Mod / `v1.2.45-20261130`）です。オリジナルの開発支援は [BOOTH Donation](https://hhotatea.booth.pm/items/6902222) をご利用ください。
 
 ---
 
@@ -19,9 +19,9 @@
 #### 手順
 1. [VPM ページ](https://geoxten.github.io/AvatarPoseLibrary/) を開いて **Add to VCC / ALCOM** をクリックする（または VCC / ALCOM の `Settings > Packages > Add Repository` に `https://geoxten.github.io/AvatarPoseLibrary/index.json` を追加）
 2. `Selected Repos` で **Avatar Pose Library (GeoXTen Mod)** が有効になっていることを確認する
-3. 対象のアバタープロジェクトを開き、**Avatar Pose Library (`1.2.45`)** を追加・更新する
+3. 対象のアバタープロジェクトを開き、パッケージフィルターで **Show Prereleases**（プレリリースを表示）を有効にして **AvatarPoseLibrary (GeoXTen Mod) (`1.2.45-20261130`)** を追加・更新する
 
-> **パッケージ ID について:** このフォークは上流と同一のパッケージ ID（`com.hhotatea.avatar-pose-library`）でバージョン **`1.2.45`** として配布されます。GeoXTen の VPM リストを追加すると上流の `1.2.44` から既存シーン・プレハブを維持したままスムーズに更新されます。
+> **パッケージ ID・バージョンについて:** パッケージ ID は上流と同一（`com.hhotatea.avatar-pose-library`）、表示名は **`AvatarPoseLibrary (GeoXTen Mod)`**、バージョンは日付タグ付きの **`1.2.45-20261130`** として配布されます。SemVer 仕様上 `-20261130` はプレリリース扱いとなるため、VCC / ALCOM で **Show Prereleases** をオンにして選択してください。既存シーン・プレハブを維持したまま上流 `1.2.44` から更新できます。
 
 ### 2. VPM CLI 経由での導入
 
