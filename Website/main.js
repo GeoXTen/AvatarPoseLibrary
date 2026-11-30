@@ -1,5 +1,5 @@
 // Features カルーセルの自動スクロールを削除。CSSで2×3グリッド配置を行います。
-const gitURL = 'https://api.github.com/repos/HhotateA/AvatarPoseLibrary';
+const gitURL = 'https://api.github.com/repos/GeoXTen/AvatarPoseLibrary';
 
 window.addEventListener('DOMContentLoaded', () => {
   // ===== UnityPackageリンクの作成 =====

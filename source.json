@@ -1,0 +1,19 @@
+{
+  "name": "AvatarPoseLibrary (GeoXTen Mod)",
+  "id": "com.geoxten.avatar-pose-library.listing",
+  "url": "https://geoxten.github.io/AvatarPoseLibrary/index.json",
+  "author": {
+    "name": "HhotateA (mod by GeoXTen)",
+    "url": "https://github.com/GeoXTen/AvatarPoseLibrary",
+    "email": ""
+  },
+  "description": "Modified AvatarPoseLibrary (APL) for VRChat — body rotation rig, height rig fix, smooth pose transitions, and per-category variation slider. Originally created by HhotateA.",
+  "infoLink": {
+    "text": "GitHub Repository",
+    "url": "https://github.com/GeoXTen/AvatarPoseLibrary"
+  },
+  "bannerUrl": "banner.png",
+  "githubRepos": [
+    "GeoXTen/AvatarPoseLibrary"
+  ]
+}
