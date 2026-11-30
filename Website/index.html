@@ -3,211 +3,29 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>AvatarPoseLibrary (GeoXTen Mod) — VPM Listing for VCC / ALCOM</title>
-  <meta name="description" content="Add AvatarPoseLibrary (GeoXTen Mod) to VRChat Creator Companion (VCC) or ALCOM with one click. Originally created by HhotateA.">
-  <link rel="icon" href="icon.ico">
+  <meta name="description" content="Avatar Pose Library (APL) GeoXTen Mod VPM listing for VRChat Creator Companion (VCC) and ALCOM. Original tool by HhotateA.">
+  <meta name="theme-color" content="#0e0f14">
+  <title>AvatarPoseLibrary | VPM Listing (GeoXTen Mod)</title>
+  <link rel="icon" href="./icon.ico">
+  <link rel="preload" as="image" href="./banner.png" fetchpriority="high">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css">
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Zen+Kaku+Gothic+Antique:wght@400;500;700&display=swap" rel="stylesheet">
+  <script type="module" crossorigin src="./assets/apl-site.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/apl-site.css">
 </head>
 <body>
-  <div class="bg-glow" aria-hidden="true"></div>
-
-  <header class="header">
-    <div class="container header-inner">
-      <a href="./" class="brand">
-        <img src="icon.ico" alt="APL Icon" class="brand-icon">
-        <span class="brand-title">AvatarPoseLibrary</span>
-        <span class="brand-badge">GeoXTen Mod</span>
-      </a>
-      <nav class="nav">
-        <a href="index.json" target="_blank" rel="noopener">index.json</a>
-        <a href="https://github.com/GeoXTen/AvatarPoseLibrary/releases" target="_blank" rel="noopener">Releases</a>
-        <a href="https://github.com/GeoXTen/AvatarPoseLibrary" target="_blank" rel="noopener" class="nav-gh">GitHub</a>
-      </nav>
-    </div>
-  </header>
-
-  <main class="container">
-    <section class="hero">
-      <div class="hero-card">
-        <div class="banner-wrap">
-          <img src="banner.png" alt="AvatarPoseLibrary Banner" class="hero-banner">
-        </div>
-
-        <div class="hero-content">
-          <div class="pill-row">
-            <span class="pill pill-accent" id="latest-version-pill">VPM v1.2.45</span>
-            <span class="pill" id="latest-release-pill">Checking latest release...</span>
-            <span class="pill">Unity 2022.3 · VRChat Avatars 3.0</span>
-          </div>
-
-          <h1>AvatarPoseLibrary <span class="gradient-text">VCC / ALCOM</span></h1>
-          <p class="subtitle">
-            Modified VRChat pose library tool featuring smooth zero-flick pose transitions, per-category Variation Sliders, pose-pivoted Body Rotation rig, and constraint-based Height adjustment.
-          </p>
-
-          <div class="cta-group">
-            <a href="vcc://vpm/addRepo?url=https://geoxten.github.io/AvatarPoseLibrary/index.json" class="btn btn-primary" id="btn-add-vcc">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="M12 5v14M5 12h14"/>
-              </svg>
-              <span>Add to VCC / ALCOM</span>
-            </a>
-
-            <button type="button" class="btn btn-secondary" id="btn-copy-url" data-url="https://geoxten.github.io/AvatarPoseLibrary/index.json">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <rect x="9" y="9" width="13" height="13" rx="2" ry="2"/>
-                <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
-              </svg>
-              <span id="copy-label">Copy VPM JSON URL</span>
-            </button>
-
-            <a href="https://github.com/GeoXTen/AvatarPoseLibrary/releases/latest/" class="btn btn-outline unity-download" id="btn-unitypackage" target="_blank" rel="noopener">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
-                <polyline points="7 10 12 15 17 10"/>
-                <line x1="12" y1="15" x2="12" y2="3"/>
-              </svg>
-              <span>Download UnityPackage</span>
-            </a>
-          </div>
-
-          <div class="url-box" title="VPM Repository Listing URL">
-            <span class="url-tag">VPM URL</span>
-            <code id="vpm-url-text">https://geoxten.github.io/AvatarPoseLibrary/index.json</code>
-          </div>
-          <p class="helper-note">
-            Both <strong>VRChat Creator Companion (VCC)</strong> and <strong>ALCOM</strong> handle the <code>vcc://</code> link above. If your browser doesn't open the app automatically, click <strong>Copy VPM JSON URL</strong> and paste it into <em>Settings → Packages → Add Repository</em>.
-          </p>
-        </div>
-      </div>
-    </section>
-
-    <section class="section">
-      <div class="section-head">
-        <h2>Package Details</h2>
-        <a href="index.json" target="_blank" rel="noopener" class="text-link">Inspect raw index.json →</a>
-      </div>
-      <div class="package-card" id="package-card">
-        <div class="pkg-top">
-          <div>
-            <h3 id="pkg-display-name">AvatarPoseLibrary</h3>
-            <code class="pkg-id" id="pkg-id">com.hhotatea.avatar-pose-library</code>
-          </div>
-          <div class="pkg-actions">
-            <span class="version-chip" id="pkg-version">v1.2.45</span>
-            <a href="https://github.com/GeoXTen/AvatarPoseLibrary/releases/latest" class="btn btn-sm btn-outline" id="pkg-zip-link" target="_blank" rel="noopener">Download .zip</a>
-          </div>
-        </div>
-        <p class="pkg-desc" id="pkg-desc">VRChatのエモートアニメーションを自動設定するツール群。</p>
-        <div class="pkg-meta">
-          <div class="meta-block">
-            <span class="meta-label">Listing ID</span>
-            <code id="listing-id">com.geoxten.avatar-pose-library.listing</code>
-          </div>
-          <div class="meta-block">
-            <span class="meta-label">Dependencies</span>
-            <div class="dep-list" id="pkg-deps">
-              <span class="dep-chip">com.vrchat.avatars &gt;=3.7.0</span>
-              <span class="dep-chip">nadena.dev.ndmf &gt;=1.5.0</span>
-              <span class="dep-chip">nadena.dev.modular-avatar &gt;=1.10.0</span>
-            </div>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <section class="section">
-      <div class="section-head">
-        <h2>What's Included in This Mod</h2>
-      </div>
-      <div class="grid">
-        <article class="feature-card">
-          <div class="feat-icon">✨</div>
-          <h3>Zero-Flick Smooth Pose Transitions</h3>
-          <p>Configurable <code>Transition (s)</code> slider (default <code>0.35s</code>) with direct <code>AnyState → Pose</code> cross-fades and zero-drop parameter switching so switching poses never flickers back to standing.</p>
-        </article>
-        <article class="feature-card">
-          <div class="feat-icon">🎚️</div>
-          <h3>Per-Category Variation Slider</h3>
-          <p>Mix radial slider categories (✔) and toggle categories (✕) inside the same library. Each category keeps its own subfolder with <strong>0 extra synced parameter bits</strong>.</p>
-        </article>
-        <article class="feature-card">
-          <div class="feat-icon">🧭</div>
-          <h3>Body Rotation &amp; Hips Pivot</h3>
-          <p>Rotate your avatar on X/Y/Z axes via radial puppets using a constraint rig pivoted directly on the current pose's Hips, without multiplying animation clips.</p>
-        </article>
-        <article class="feature-card">
-          <div class="feat-icon">📏</div>
-          <h3>Constraint Height Fix</h3>
-          <p>Moves the height offset via a non-rotating constraint rig transform instead of root-motion level curves, keeping local and remote height consistent.</p>
-        </article>
-        <article class="feature-card">
-          <div class="feat-icon">🗂️</div>
-          <h3>Inspector UX Improvements</h3>
-          <p>Category and pose foldout states stay preserved when adding (<code>+</code>), removing (<code>-</code>), or reordering items in the Unity Inspector.</p>
-        </article>
-        <article class="feature-card">
-          <div class="feat-icon">📦</div>
-          <h3>All Core APL Features</h3>
-          <p>Minimal synced parameters, automatic thumbnail capture, per-pose tracking locks, subtle idle motion noise, and full Modular Avatar / NDMF integration.</p>
-        </article>
-      </div>
-    </section>
-
-    <section class="section">
-      <div class="section-head">
-        <h2>How to Install</h2>
-      </div>
-      <div class="steps-grid">
-        <div class="step-card">
-          <span class="step-num">1</span>
-          <h3>Add Listing to VCC / ALCOM</h3>
-          <p>Click <strong>Add to VCC / ALCOM</strong> above (or copy the VPM URL and add it manually under <em>Settings → Packages → Add Repository</em>).</p>
-        </div>
-        <div class="step-card">
-          <span class="step-num">2</span>
-          <h3>Select Your Avatar Project</h3>
-          <p>Open your VRChat Avatar project in VCC or ALCOM and make sure <strong>NDMF</strong> and <strong>Modular Avatar</strong> are installed.</p>
-        </div>
-        <div class="step-card">
-          <span class="step-num">3</span>
-          <h3>Install Version 1.2.45+</h3>
-          <p>Find <strong>AvatarPoseLibrary</strong> in your package list and install version <strong>1.2.45</strong> (from <em>AvatarPoseLibrary (GeoXTen Mod)</em>).</p>
-        </div>
-      </div>
-    </section>
-
-    <section class="section">
-      <div class="credits-card">
-        <h2>Original Author &amp; Credits</h2>
-        <p>
-          <strong>AvatarPoseLibrary (APL)</strong> is originally created by
-          <a href="https://github.com/HhotateA/AvatarPoseLibrary" target="_blank" rel="noopener"><strong>HhotateA (ほたてねこまじん)</strong></a>.
-          Licensed under the <strong>MIT License</strong> (<code>Copyright (c) 2025 HhotateA</code>).
+  <div id="root">
+    <div style="min-height:100vh;background:#0e0f14;color:#f4f6fa;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:2rem;text-align:center;font-family:'Zen Kaku Gothic Antique',sans-serif;">
+      <img src="./banner.png" alt="Avatar Pose Library" width="4501" height="2048" fetchpriority="high" decoding="sync" style="width:min(540px,88vw);height:auto;display:block;margin-bottom:1.5rem;">
+      <noscript>
+        <p style="color:#b8beca;max-width:480px;line-height:1.6;">
+          JavaScript is disabled. Add this VPM repository directly in VCC or ALCOM:
         </p>
-        <div class="credit-links">
-          <a href="https://github.com/HhotateA/AvatarPoseLibrary" target="_blank" rel="noopener">Original GitHub</a>
-          <a href="https://hhotatea.com/" target="_blank" rel="noopener">HhotateA Website</a>
-          <a href="https://x.com/HhotateA_xR" target="_blank" rel="noopener">X @HhotateA_xR</a>
-          <a href="https://hhotatea.booth.pm/items/6902222" target="_blank" rel="noopener">Support on BOOTH</a>
-          <a href="https://github.com/HhotateA/AvatarPoseLibrary/wiki" target="_blank" rel="noopener">Documentation Wiki</a>
-        </div>
-        <p class="credit-sub">
-          Original Co-creators: Logo by <a href="https://x.com/lowteq_neko" target="_blank" rel="noopener">lowteq</a> · Store by <a href="https://meronfarm.booth.pm/" target="_blank" rel="noopener">meron-farm</a> · Mod maintained by <a href="https://github.com/GeoXTen/AvatarPoseLibrary" target="_blank" rel="noopener">GeoXTen</a>.
-        </p>
-      </div>
-    </section>
-  </main>
-
-  <footer class="footer">
-    <div class="container">
-      <p>AvatarPoseLibrary (GeoXTen Mod) · VPM Repository Listing · <a href="index.json">index.json</a> · <a href="https://github.com/GeoXTen/AvatarPoseLibrary" target="_blank" rel="noopener">Source on GitHub</a></p>
+        <p><a href="vcc://vpm/addRepo?url=https://geoxten.github.io/AvatarPoseLibrary/index.json" style="color:#79d3ff;">Add to VCC / ALCOM</a></p>
+        <p><code style="color:#f4f6fa;">https://geoxten.github.io/AvatarPoseLibrary/index.json</code></p>
+      </noscript>
     </div>
-  </footer>
-
-  <script src="main.js"></script>
+  </div>
 </body>
 </html>
