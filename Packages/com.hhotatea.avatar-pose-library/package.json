@@ -1,7 +1,7 @@
 {
   "name": "com.hhotatea.avatar-pose-library",
   "displayName": "AvatarPoseLibrary (GeoXTen Mod)",
-  "version": "1.2.45-20261130",
+  "version": "1.2.20261130",
   "description": "VRChatのエモートアニメーションを自動設定するツール群。",
   "gitDependencies": {},
   "vpmDependencies": {

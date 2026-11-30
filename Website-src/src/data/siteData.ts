@@ -177,12 +177,12 @@ export const COPY: Record<Lang, SiteCopy> = {
           body: 'Make sure "Avatar Pose Library (GeoXTen Mod)" is checked in your Selected Repos list.',
         },
         {
-          title: 'Install v1.2.45-20261130 into your project',
-          body: 'Open your Avatar project in VCC or ALCOM, enable "Show Prereleases" in package filters (required for the -20261130 date tag), and install AvatarPoseLibrary (GeoXTen Mod). Required versions of VRChat SDK, NDMF, and Modular Avatar resolve automatically.',
+          title: 'Install v1.2.20261130 into your project',
+          body: 'Open your Avatar project in VCC or ALCOM and add AvatarPoseLibrary (GeoXTen Mod). Required versions of VRChat SDK, NDMF, and Modular Avatar resolve automatically.',
         },
       ],
       vccNote:
-        'Package ID stays com.hhotatea.avatar-pose-library (version 1.2.45-20261130, displayName "AvatarPoseLibrary (GeoXTen Mod)"), so it updates cleanly over upstream 1.2.44 without breaking existing avatar scenes.',
+        'Package ID stays com.hhotatea.avatar-pose-library (version 1.2.20261130, displayName "AvatarPoseLibrary (GeoXTen Mod)"), so it updates cleanly over upstream 1.2.44 without breaking existing avatar scenes.',
       pkgSteps: [
         {
           title: 'Install required dependencies first',
@@ -382,12 +382,12 @@ export const COPY: Record<Lang, SiteCopy> = {
           body: 'Selected Repos で「Avatar Pose Library (GeoXTen Mod)」にチェックが入っていることを確認します。',
         },
         {
-          title: 'v1.2.45-20261130 をプロジェクトへ導入する',
-          body: '対象のアバタープロジェクトを開き、パッケージフィルターで「Show Prereleases（プレリリースを表示）」を有効にした上で AvatarPoseLibrary (GeoXTen Mod) を追加してください。VRChat SDK・NDMF・Modular Avatar の依存関係は自動で解決されます。',
+          title: 'v1.2.20261130 をプロジェクトへ導入する',
+          body: '対象のアバタープロジェクトを開き、AvatarPoseLibrary (GeoXTen Mod) を追加してください。VRChat SDK・NDMF・Modular Avatar の依存関係は自動で解決されます。',
         },
       ],
       vccNote:
-        'パッケージ ID は上流と同一（com.hhotatea.avatar-pose-library）、表示名は「AvatarPoseLibrary (GeoXTen Mod)」、バージョンは 1.2.45-20261130（日付タグ付きプレリリース）として配布されるため、既存のシーンを維持したまま上流 1.2.44 から更新できます。',
+        'パッケージ ID は上流と同一（com.hhotatea.avatar-pose-library）、表示名は「AvatarPoseLibrary (GeoXTen Mod)」、バージョンは 1.2.20261130（安定版・日付形式）として配布されるため、既存のシーンを維持したまま上流 1.2.44 から更新できます。',
       pkgSteps: [
         {
           title: '依存パッケージを先に導入する',
