@@ -177,12 +177,12 @@ export const COPY: Record<Lang, SiteCopy> = {
           body: 'Make sure "Avatar Pose Library (GeoXTen Mod)" is checked in your Selected Repos list.',
         },
         {
-          title: 'Install v1.2.20261130 into your project',
+          title: 'Install v1.2.20261206 into your project',
           body: 'Open your Avatar project in VCC or ALCOM and add AvatarPoseLibrary (GeoXTen Mod). Required versions of VRChat SDK, NDMF, and Modular Avatar resolve automatically.',
         },
       ],
       vccNote:
-        'Package ID stays com.hhotatea.avatar-pose-library (version 1.2.20261130, displayName "AvatarPoseLibrary (GeoXTen Mod)"), so it updates cleanly over upstream 1.2.44 without breaking existing avatar scenes.',
+        'Package ID stays com.hhotatea.avatar-pose-library (version 1.2.20261206, displayName "AvatarPoseLibrary (GeoXTen Mod)"), so it updates cleanly over upstream 1.2.44 without breaking existing avatar scenes.',
       pkgSteps: [
         {
           title: 'Install required dependencies first',
@@ -225,12 +225,22 @@ export const COPY: Record<Lang, SiteCopy> = {
     },
     modSection: {
       heading: 'GeoXTen Mod Additions',
-      lead: 'Changes built on top of HhotateA upstream 1.2.44 and shipped in 1.2.45-20261130. Select any item to inspect implementation details.',
+      lead: 'Changes built on top of HhotateA upstream 1.2.44 and shipped in 1.2.20261206. Select any item to inspect implementation details.',
       scopeLabel: 'Affected scope',
       items: [
         {
-          id: 'smooth-transition',
+          id: 'avatar-freeze',
           index: '01',
+          title: 'Avatar Freeze / Decoy Clone (52-Bone + PhysBone Freeze)',
+          summary:
+            'Freeze your exact live standing, crouch, prone, finger, VR/FBT, and mid-air PhysBone pose in place (1 synced bit) while freely walking around invisibly, with pose switching and radial-0% initial-pose restore.',
+          detail:
+            'Adds a Settings -> Avatar Freeze toggle backed by AnimPoseFreezeAnchor + up to 52 native VRCConstraint bone helpers (body + 30 fingers) in a 5-state machine (CaptureFreeze / Frozen / FrozenPosePlay / ResetCache), post-AAO VRCPhysBone freeze (+0 bits, preserving mid-air sway via resetWhenDisabled = false), SkinnedMeshRenderer bounds/probeAnchor/AlwaysAnimate protection, and optional 12-bit Freeze Late-Join Sync (±512m, ~1cm / <0.25° precision).',
+          scope: 'BodyRotationRigBuilder, FreezePhysBoneBuilder, FreezeLateJoinSyncBuilder, AnimationLayerBuilder',
+        },
+        {
+          id: 'smooth-transition',
+          index: '02',
           title: 'Zero-flick pose transitions',
           summary:
             'Configurable cross-fade duration (default 0.35s) with direct AnyState to Pose transitions so switching poses no longer snaps through rest pose.',
@@ -240,7 +250,7 @@ export const COPY: Record<Lang, SiteCopy> = {
         },
         {
           id: 'per-category-slider',
-          index: '02',
+          index: '03',
           title: 'Per-category Variation Slider',
           summary:
             'Choose radial slider or toggle buttons independently for each pose category subfolder with zero extra synced VRChat parameter bits.',
@@ -250,33 +260,33 @@ export const COPY: Record<Lang, SiteCopy> = {
         },
         {
           id: 'body-rotation',
-          index: '03',
-          title: 'Body Rotation Rig (Pose Hips Pivot)',
+          index: '04',
+          title: 'Body Rotation Rig & Redesigned Icons',
           summary:
-            'Pose-gated X, Y, and Z tilt radial puppets plus Reset Rotation so poses align cleanly to sloped surfaces without editing clips.',
+            'Pose-gated X, Y, and Z tilt radial puppets anchored to each pose Hips pivot, plus unified 2048px APL-style Rotation and Avatar Freeze menu icons.',
           detail:
-            'Uses a constraint-driven rotation rig anchored to each pose Hips position rather than generic Armature transform curves, avoiding Humanoid muscle overrides in Unity Play Mode and VRChat.',
-          scope: 'Runtime Rig, Locomotion Animator, MenuBuilder',
+            'Uses a constraint-driven rotation rig anchored to each pose Hips position rather than generic Armature transform curves, paired with redesigned high-contrast Rotation / Tilt X / Y / Z and Avatar Freeze icons clear of VRChat radial badges.',
+          scope: 'BodyRotationRigBuilder, MenuBuilder, Resources',
         },
         {
           id: 'height-rig',
-          index: '04',
+          index: '05',
           title: 'Constraint-driven Height Rig',
           summary:
             'Reliable vertical pose offset inside VRChat Humanoid locomotion.',
           detail:
-            'Aligns height adjustment with the same constraint rig pipeline so height offsets remain stable alongside custom poses and body rotation.',
-          scope: 'Runtime Rig, AnimationLayerBuilder',
+            'Aligns height adjustment with the same constraint rig pipeline so height offsets remain stable alongside custom poses, body rotation, and Avatar Freeze.',
+          scope: 'BodyRotationRigBuilder, AnimationLayerBuilder',
         },
         {
           id: 'inspector-foldouts',
-          index: '05',
-          title: 'Inspector foldout persistence',
+          index: '06',
+          title: 'Inspector foldout defaults, persistence & clean import',
           summary:
-            'Adding, removing, or reordering poses and categories preserves your current foldout state instead of expanding every category.',
+            'Pose categories start neatly collapsed, preserve foldout state across edits, and upstream version-check/telemetry timeouts are disabled.',
           detail:
-            'Preserves _categoryKeys and _poseKeys across SerializedObject ApplyModifiedProperties updates and guards _poseLists indexing against out-of-range inserts.',
-          scope: 'AvatarPoseLibraryEditor, InspectorContext',
+            'Starts category Pose Lists collapsed by default, preserves _categoryKeys and _poseKeys across SerializedObject updates, guards _poseLists indexing, and disables upstream Google Apps Script version-check/telemetry requests so fresh imports produce zero timeout warnings.',
+          scope: 'AvatarPoseLibraryEditor, TelemetryConfiguration, TelemetrySupport',
         },
       ],
     },
@@ -382,12 +392,12 @@ export const COPY: Record<Lang, SiteCopy> = {
           body: 'Selected Repos で「Avatar Pose Library (GeoXTen Mod)」にチェックが入っていることを確認します。',
         },
         {
-          title: 'v1.2.20261130 をプロジェクトへ導入する',
+          title: 'v1.2.20261206 をプロジェクトへ導入する',
           body: '対象のアバタープロジェクトを開き、AvatarPoseLibrary (GeoXTen Mod) を追加してください。VRChat SDK・NDMF・Modular Avatar の依存関係は自動で解決されます。',
         },
       ],
       vccNote:
-        'パッケージ ID は上流と同一（com.hhotatea.avatar-pose-library）、表示名は「AvatarPoseLibrary (GeoXTen Mod)」、バージョンは 1.2.20261130（安定版・日付形式）として配布されるため、既存のシーンを維持したまま上流 1.2.44 から更新できます。',
+        'パッケージ ID は上流と同一（com.hhotatea.avatar-pose-library）、表示名は「AvatarPoseLibrary (GeoXTen Mod)」、バージョンは 1.2.20261206（安定版・日付形式）として配布されるため、既存のシーンを維持したまま上流 1.2.44 から更新できます。',
       pkgSteps: [
         {
           title: '依存パッケージを先に導入する',
@@ -430,12 +440,22 @@ export const COPY: Record<Lang, SiteCopy> = {
     },
     modSection: {
       heading: 'GeoXTen Mod での追加・改善点',
-      lead: '上流 1.2.44 をベースに 1.2.45-20261130 で追加した変更点です。各項目を選択すると実装詳細を確認できます。',
+      lead: '上流 1.2.44 をベースに 1.2.20261206 で追加した変更点です。各項目を選択すると実装詳細を確認できます。',
       scopeLabel: '変更対象',
       items: [
         {
-          id: 'smooth-transition',
+          id: 'avatar-freeze',
           index: '01',
+          title: 'Avatar Freeze / Decoy Clone（52ボーン＋PhysBone完全固定）',
+          summary:
+            '立ち・しゃがみ・伏せ・指・VR/FBT・揺れ物の生ポーズを 1:1 固定したまま透明状態で自由に移動可能（基本 1 bit）。固定中のポーズ切替やラジアル 0% での初期ポーズ復帰、任意の途中参加同期にも対応。',
+          detail:
+            'Settings に Avatar Freeze トグルを追加。最大52ボーン（全身＋両手30指）の FreezeToWorld スナップショットと5ステート制御、ポスト AAO の全 VRCPhysBone 空中静止（+0 bit）、SkinnedMeshRenderer のカリング保護、および任意の 12-bit Freeze Late-Join Sync（±512m、約 1cm / <0.25° 精度）を実装しています。',
+          scope: 'BodyRotationRigBuilder, FreezePhysBoneBuilder, FreezeLateJoinSyncBuilder, AnimationLayerBuilder',
+        },
+        {
+          id: 'smooth-transition',
+          index: '02',
           title: 'ちらつきのないスムーズなポーズ遷移',
           summary:
             '遷移時間（既定 0.35 秒）を設定可能にし、AnyState から目的のポーズへ直接クロスフェードすることで切り替え時の瞬間的な戻りを解消しました。',
@@ -445,7 +465,7 @@ export const COPY: Record<Lang, SiteCopy> = {
         },
         {
           id: 'per-category-slider',
-          index: '02',
+          index: '03',
           title: 'カテゴリごとの Variation Slider 切り替え',
           summary:
             'カテゴリ単位でサブフォルダ内をラジアルスライダーにするかトグル一覧にするか選択可能。同期パラメーターの追加消費は 0 bit です。',
@@ -455,33 +475,33 @@ export const COPY: Record<Lang, SiteCopy> = {
         },
         {
           id: 'body-rotation',
-          index: '03',
-          title: '体の回転リグ（ポーズ Hips 基準ピボット）',
+          index: '04',
+          title: '体の回転リグ＆アイコン刷新',
           summary:
-            'ポーズ適用時のみ有効な X / Y / Z 傾きラジアルとリセット機能を追加し、クリップを作り直さずに傾斜面へ合わせられます。',
+            '各ポーズの Hips 基準ピボットで X / Y / Z 傾き調整が可能。Rotation・Tilt X/Y/Z・Avatar Freeze の各アイコンも 2048px の APL 統一デザインに刷新しました。',
           detail:
-            'Humanoid マッスル制御と競合する Armature 直接カーブを避け、各ポーズの Hips 位置を基準としたコンストレイント駆動リグで Unity Play Mode と VRChat の両方で動作します。',
-          scope: 'Runtime Rig, Locomotion Animator, MenuBuilder',
+            'Humanoid マッスル制御と競合する Armature 直接カーブを避け、コンストレイント駆動リグで Unity Play Mode と VRChat の両方で動作。VRChat ラジアル表示と重なっても視認しやすい太線アイコンを採用しています。',
+          scope: 'BodyRotationRigBuilder, MenuBuilder, Resources',
         },
         {
           id: 'height-rig',
-          index: '04',
+          index: '05',
           title: 'コンストレイント駆動の身長・高さ調整リグ',
           summary:
             'VRChat の Humanoid Locomotion 環境でポーズの高さ調整が安定して機能するよう修正しました。',
           detail:
-            '体の回転リグと共通のコンストレイント制御に統合することで、ポーズ切り替えや回転と併用しても高さオフセットが崩れないようにしています。',
-          scope: 'Runtime Rig, AnimationLayerBuilder',
+            '体の回転リグと共通のコンストレイント制御に統合することで、ポーズ切り替え・回転・Avatar Freeze と併用しても高さオフセットが崩れないようにしています。',
+          scope: 'BodyRotationRigBuilder, AnimationLayerBuilder',
         },
         {
           id: 'inspector-foldouts',
-          index: '05',
-          title: 'Inspector の折りたたみ状態を維持',
+          index: '06',
+          title: 'Inspector 既定折りたたみ・状態維持＆タイムアウト警告解消',
           summary:
-            'ポーズやカテゴリの追加・削除・並び替え時に、すべてのカテゴリが一斉に展開されてしまう不具合を修正しました。',
+            'コンポーネント選択時は全カテゴリを折りたたんだ状態で開始し、編集時も開閉状態を維持。新規導入時の上流バージョン確認タイムアウト警告も無効化しました。',
           detail:
-            'SerializedObject の ApplyModifiedProperties 前後で _categoryKeys / _poseKeys を保持し、_poseLists の境界外挿入エラーも併せて修正しています。',
-          scope: 'AvatarPoseLibraryEditor, InspectorContext',
+            'Pose List の既定折りたたみと _categoryKeys / _poseKeys 保持・境界チェックに加え、TelemetryConfiguration および C# 側で上流 Google Apps Script 通信を無効化し、クリーンにインポートできます。',
+          scope: 'AvatarPoseLibraryEditor, TelemetryConfiguration, TelemetrySupport',
         },
       ],
     },

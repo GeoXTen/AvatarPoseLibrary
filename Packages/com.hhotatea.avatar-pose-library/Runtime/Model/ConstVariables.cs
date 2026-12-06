@@ -38,6 +38,25 @@ namespace com.hhotatea.avatar_pose_library.model
         // アーマチュアをこの配下へ付け替えてから Animator で回します。
         public const string BodyRotationRigRootName = "AnimPoseBodyRotateRig";
         public const string BodyRotationRigLayerPrefix = "AnimPoseBodyRotateRig";
+        // アバター全体をワールド座標に固定（Decoy Clone / Avatar Freeze）するためのパラメーター・アンカー・レイヤー名。
+        public const string AvatarFreezeParamPrefix = "AnimPoseFreeze";
+        public const string AvatarFreezeAnchorName = "AnimPoseFreezeAnchor";
+        public const string AvatarFreezeRigLayerPrefix = "AnimPoseFreezeRig";
+        public const string AvatarFreezeTrackingLayerPrefix = "AnimPoseFreezeTracking";
+        public const string AvatarFreezeLocomotionLayerPrefix = "AnimPoseFreezeMotion";
+        public const string AvatarFreezePhysBoneLayerPrefix = "AnimPoseFreezePhysBone";
+        // Late-Joiner World-Origin Sync (+12 synced bits: 1 Int + 4 Bools)
+        public const string AvatarFreezeWorldSyncRootName = "AnimPoseFreezeWorldSync";
+        public const string AvatarFreezeWSValParamPrefix = "AnimPoseFreezeWSVal";
+        public const string AvatarFreezeWSCh0ParamPrefix = "AnimPoseFreezeWSCh0";
+        public const string AvatarFreezeWSCh1ParamPrefix = "AnimPoseFreezeWSCh1";
+        public const string AvatarFreezeWSCh2ParamPrefix = "AnimPoseFreezeWSCh2";
+        public const string AvatarFreezeWSValidParamPrefix = "AnimPoseFreezeWSValid";
+        public const string AvatarFreezeWSLayerPrefix = "AnimPoseFreezeWS";
+        public const string AvatarFreezeWSContactTag = "APL_FreezeWS";
+        public const string AvatarFreezeWSProxXParam = "APLWS_ProxX";
+        public const string AvatarFreezeWSProxYParam = "APLWS_ProxY";
+        public const string AvatarFreezeWSProxZParam = "APLWS_ProxZ";
 
         /// <summary>
         /// State名
@@ -60,9 +79,9 @@ namespace com.hhotatea.avatar_pose_library.model
         // アニメーターのパラメーター構成など生成内容を変更した場合はこの値を上げてください。
         // 古いキャッシュが再利用され、修正が反映されないことを防ぎます。
         // Guid（パラメーター名）には影響しないため、既存のアバターの設定は維持されます。
-        // Bumped to 15: per-category Variation Slider option (hybrid radial slider & toggle
-        // categories, each in its own subfolder, unified via synced AnimPoseFlag).
-        public const string AssetCacheVersion = "15";
+        // Bumped to 33: Added post-AAO VRCPhysBone freeze (disables all PhysBones with resetWhenDisabled=false
+        // so hair/skirts/tails/clothes freeze 1:1 in their live mid-air pose with 0 jitter/grab/droop, 0 extra synced bits).
+        public const string AssetCacheVersion = "33";
 
         // ランタイム回転ラジアルの分解能。0..1 をこの段数で分割します。
         //

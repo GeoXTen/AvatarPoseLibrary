@@ -21,3 +21,4 @@ MonoBehaviour:
   poseSpace: 1
   locomotionAnimator: 1
   fxAnimator: 1
+  avatarFreeze: 1

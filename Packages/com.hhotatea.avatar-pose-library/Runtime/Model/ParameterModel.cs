@@ -107,6 +107,12 @@ namespace com.hhotatea.avatar_pose_library.model
         // クリップ数はポーズ数に依存しません。
         public bool enableBodyRotationParam;
 
+        // アバター全体をワールド空間に固定（Avatar Freeze / Decoy Clone）する設定メニューを有効にする。
+        public bool enableAvatarFreeze = true;
+
+        // 途中参加プレイヤー（Late Joiner）にも Avatar Freeze のワールド座標・向きを同期する（+12 synced bits）。
+        public bool enableFreezeLateJoinSync;
+
         // ポーズの切り替え・開始・終了時のブレンド時間（秒）。0 で即時切り替え。
         public float poseTransitionDuration = 0.35f;
 
@@ -271,6 +277,8 @@ namespace com.hhotatea.avatar_pose_library.model
             suppressAdditiveAnimator = source.suppressAdditiveAnimator;
             enableVariationSlider = source.enableVariationSlider;
             enableBodyRotationParam = source.enableBodyRotationParam;
+            enableAvatarFreeze = source.enableAvatarFreeze;
+            enableFreezeLateJoinSync = source.enableFreezeLateJoinSync;
             poseTransitionDuration = source.poseTransitionDuration;
             parameterOverride = source.parameterOverride;
         }
@@ -282,6 +290,23 @@ namespace com.hhotatea.avatar_pose_library.model
         public bool UseBodyRotationParam =>
             enableBodyRotationParam &&
             enableLocomotionAnimator;
+
+        /// <summary>
+        /// ワールド固定（Avatar Freeze / Decoy Clone）機能を有効にするかどうかを返します。
+        /// VRCParentConstraint の FreezeToWorld を FX アニメーターで切り替えるため、
+        /// FX アニメーターが有効なときだけ使用します。
+        /// </summary>
+        public bool UseAvatarFreeze =>
+            enableAvatarFreeze &&
+            enableFxAnimator;
+
+        /// <summary>
+        /// Avatar Freeze のワールド座標・向きを途中参加プレイヤー（Late Joiner）へ同期するかどうか。
+        /// 12 bit の同期パラメーター（Int x1 + Bool x4）を使用し、±512m 範囲を約 1cm 精度で復元します。
+        /// </summary>
+        public bool UseFreezeLateJoinSync =>
+            UseAvatarFreeze &&
+            enableFreezeLateJoinSync;
 
         /// <summary>生成アセット名とキャッシュキーに使用する短いコンテンツハッシュを返します。</summary>
         public string ToHash()

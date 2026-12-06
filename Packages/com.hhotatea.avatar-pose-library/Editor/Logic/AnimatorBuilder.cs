@@ -37,6 +37,9 @@ namespace com.hhotatea.avatar_pose_library.logic
             // レイヤー作成
             if (poseLibrary.enableLocomotionAnimator)
             {
+                // Avatar Freeze は各主要ボーンの VRCConstraint（FreezeToWorld）で
+                // 押した瞬間の生ポーズ（しゃがみ・伏せ・頭の傾き・手足の上がり等）を直接静止保持するため、
+                // Base/Action 側で立ちポーズ上書きレイヤーを挟まない。
                 AnimatorControllerLayer layer = new AnimatorControllerLayer
                 {
                     name = $"{ConstVariables.MotionAnimatorPrefix}_{poseLibrary.Guid}",
@@ -372,6 +375,13 @@ namespace com.hhotatea.avatar_pose_library.logic
                         DynamicVariables.Settings.audioVolume));
             }
 
+            if (poseLibrary.UseAvatarFreeze)
+            {
+                result.AddLayer(builder.AvatarFreezeTrackingLayer(
+                    $"{ConstVariables.AvatarFreezeTrackingLayerPrefix}_{poseLibrary.Guid}",
+                    poseLibrary));
+            }
+
             return result;
         }
 
@@ -445,6 +455,30 @@ namespace com.hhotatea.avatar_pose_library.logic
                 result.AddParameter(
                     $"{ConstVariables.BodyRotationResetParamPrefix}_{poseLibrary.Guid}",
                     AnimatorControllerParameterType.Bool);
+            }
+
+            if (poseLibrary.UseAvatarFreeze)
+            {
+                result.AddParameter(new AnimatorControllerParameter
+                {
+                    name = $"{ConstVariables.AvatarFreezeParamPrefix}_{poseLibrary.Guid}",
+                    type = AnimatorControllerParameterType.Bool,
+                    defaultBool = false,
+                });
+                // VRChat 組み込みパラメーター（同期コスト 0 bit）:
+                // Crouch / Prone 中の視点空間・脚トラッキング保護に使用します。
+                result.AddParameter(new AnimatorControllerParameter
+                {
+                    name = "Upright",
+                    type = AnimatorControllerParameterType.Float,
+                    defaultFloat = 1f,
+                });
+                result.AddParameter(new AnimatorControllerParameter
+                {
+                    name = "TrackingType",
+                    type = AnimatorControllerParameterType.Int,
+                    defaultInt = 0,
+                });
             }
 
             foreach (var param in poseLibrary.Parameters)

@@ -7,7 +7,7 @@
     "url": "https://github.com/GeoXTen/AvatarPoseLibrary",
     "email": ""
   },
-  "description": "Modified AvatarPoseLibrary (APL) for VRChat — body rotation rig, height rig fix, smooth pose transitions, and per-category variation slider. Originally created by HhotateA.",
+  "description": "Modified AvatarPoseLibrary (APL) for VRChat — Avatar Freeze (52-bone live pose + post-AAO PhysBone freeze + optional 12-bit Late-Join Sync), smooth pose transitions, per-category variation slider, redesigned rotation icons, and body rotation/height rig. Originally created by HhotateA.",
   "infoLink": {
     "text": "GitHub Repository",
     "url": "https://github.com/GeoXTen/AvatarPoseLibrary"

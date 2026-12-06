@@ -108,6 +108,15 @@ namespace com.hhotatea.avatar_pose_library.logic
                     });
                 }
             }
+            if (poseLibrary.UseAvatarFreeze)
+            {
+                paramReset.parameters.Add(new VRC_AvatarParameterDriver.Parameter
+                {
+                    type = VRC_AvatarParameterDriver.ChangeType.Set,
+                    name = $"{ConstVariables.AvatarFreezeParamPrefix}_{poseLibrary.Guid}",
+                    value = 0f,
+                });
+            }
             paramReset.parameters.Add(new VRC_AvatarParameterDriver.Parameter
             {
                 type = VRC_AvatarParameterDriver.ChangeType.Set,
@@ -549,8 +558,259 @@ namespace com.hhotatea.avatar_pose_library.logic
                 }
             };
 
+            // Avatar Freeze 中はプレイヤーが自由にマップを歩けるようにするため、
+            // Base（移動ロック）と立ち状態での APL 側 Space（視点追従）を一時解除し、
+            // 解除時に自動で復帰させます。
+            // ループ遷移（Dummy == false）より必ず前に積んで優先させる必要があります。
+            var applyFreezeBypass = poseLibrary_ != null && poseLibrary_.UseAvatarFreeze &&
+                (type == TrackingType.Base || type == TrackingType.Space);
+            if (applyFreezeBypass)
+            {
+                var freezeParam = $"{ConstVariables.AvatarFreezeParamPrefix}_{guid}";
+                var freezeExit = onConState.MakeTransition(offConState, false);
+                if (type == TrackingType.Space)
+                {
+                    // Crouch / Prone 中（Upright <= 0.7）は TemporaryPoseSpace を維持して
+                    // 視点の沈み込みを防ぎ、立ち上がった時点（Upright > 0.7）で通常視点へ戻します。
+                    freezeExit.conditions = new[]
+                    {
+                        new AnimatorCondition
+                        {
+                            mode = AnimatorConditionMode.If,
+                            parameter = freezeParam,
+                        },
+                        new AnimatorCondition
+                        {
+                            mode = AnimatorConditionMode.Greater,
+                            parameter = "Upright",
+                            threshold = 0.7f,
+                        }
+                    };
+                }
+                else
+                {
+                    freezeExit.conditions = new[]
+                    {
+                        new AnimatorCondition
+                        {
+                            mode = AnimatorConditionMode.If,
+                            parameter = freezeParam,
+                        }
+                    };
+                }
+            }
+
             // PoseSpaceの設定用（Loopより優先するためにここで挿し込む）
             onSetTrasitions?.Invoke(layer, fromOffToOn, fromOnToOff, onConState, offIdleState);
+
+            // CreateActiveTransition が fromOffToOn.conditions を上書きするため、
+            // Freeze 中の再突入防止条件は onSetTrasitions の後に追加します。
+            if (applyFreezeBypass)
+            {
+                var freezeParam = $"{ConstVariables.AvatarFreezeParamPrefix}_{guid}";
+                var enterConds = fromOffToOn.conditions.ToList();
+                enterConds.Add(new AnimatorCondition
+                {
+                    mode = AnimatorConditionMode.IfNot,
+                    parameter = freezeParam,
+                });
+                fromOffToOn.conditions = enterConds.ToArray();
+            }
+
+            return layer;
+        }
+
+        /// <summary>
+        /// Avatar Freeze（Decoy Clone）有効時に全身トラッキングを Animation へロックし
+        /// （ストレッチ防止）、移動（Locomotion）を強制有効化するレイヤーを生成します。
+        /// GoGoLoco 等の Crouch / Prone 用 TemporaryPoseSpace を壊さないよう、
+        /// このレイヤーでは VRCAnimatorTemporaryPoseSpace を一切変更しません。
+        /// 解除時は姿勢（立ち / しゃがみ・伏せ）に応じてトラッキングと Gesture を復元します。
+        /// </summary>
+        public AnimatorControllerLayer AvatarFreezeTrackingLayer(string layerName, AvatarPoseData poseLibrary)
+        {
+            var freezeParam = $"{ConstVariables.AvatarFreezeParamPrefix}_{poseLibrary.Guid}";
+            var dummyParam = $"{ConstVariables.DummyParamPrefix}_{poseLibrary.Guid}";
+
+            var layer = new AnimatorControllerLayer
+            {
+                name = layerName,
+                defaultWeight = 0f,
+                stateMachine = new AnimatorStateMachine(),
+                blendingMode = AnimatorLayerBlendingMode.Override,
+            };
+
+            var unfrozenState = layer.stateMachine.AddState("Unfrozen");
+            unfrozenState.writeDefaultValues = writeDefault_;
+            unfrozenState.motion = MotionBuilder.NoneAnimation;
+            layer.stateMachine.defaultState = unfrozenState;
+
+            // 最初の 0.05s（2〜3 フレーム）はライブ IK（頭の傾き・手の位置・脚・しゃがみ・伏せ）を
+            // 維持したまま VRCConstraintManager の FreezeToWorld キャプチャを確実に完了させ、
+            // その直後にトラッキングを Animation ロックしてストレッチ・干渉を完全に防ぎます。
+            var preFreezeState = layer.stateMachine.AddState("PreFreeze");
+            preFreezeState.writeDefaultValues = writeDefault_;
+            preFreezeState.motion = MotionBuilder.CreateFrameAnimation(0.05f);
+
+            var frozenState = layer.stateMachine.AddState("Frozen");
+            frozenState.writeDefaultValues = writeDefault_;
+            frozenState.motion = MotionBuilder.NoneAnimation;
+
+            // 全身の IK / 指トラッキングを Animation に固定して伸び・追従を完全に防ぐ
+            var lockTracking = frozenState.AddSafeStateMachineBehaviour<VRCAnimatorTrackingControl>();
+            lockTracking.trackingHead = VRC_AnimatorTrackingControl.TrackingType.Animation;
+            lockTracking.trackingLeftHand = VRC_AnimatorTrackingControl.TrackingType.Animation;
+            lockTracking.trackingRightHand = VRC_AnimatorTrackingControl.TrackingType.Animation;
+            lockTracking.trackingHip = VRC_AnimatorTrackingControl.TrackingType.Animation;
+            lockTracking.trackingLeftFoot = VRC_AnimatorTrackingControl.TrackingType.Animation;
+            lockTracking.trackingRightFoot = VRC_AnimatorTrackingControl.TrackingType.Animation;
+            lockTracking.trackingLeftFingers = VRC_AnimatorTrackingControl.TrackingType.Animation;
+            lockTracking.trackingRightFingers = VRC_AnimatorTrackingControl.TrackingType.Animation;
+
+            // 透明状態のプレイヤー自身がマップ内を自由に移動できるよう Locomotion を有効化
+            var allowMove = frozenState.AddSafeStateMachineBehaviour<VRCAnimatorLocomotionControl>();
+            allowMove.disableLocomotion = false;
+
+            // 移動中のハンドジェスチャーが固定中のデコイの手指を動かさないよう抑制
+            var gestureOff = frozenState.AddSafeStateMachineBehaviour<VRCPlayableLayerControl>();
+            gestureOff.layer = VRC_PlayableLayerControl.BlendableLayer.Gesture;
+            gestureOff.goalWeight = 0f;
+
+            // 解除時の復元ステート（通常立ち・4pt+/FBT 用: 全8部位を Tracking に復元。
+            // ポーズ再生中の部位は既存 ConstantTrackingLayer のループが次フレームで再ロックする）
+            var restoreState = layer.stateMachine.AddState("Restore");
+            restoreState.writeDefaultValues = writeDefault_;
+            restoreState.motion = MotionBuilder.FrameAnimation;
+
+            var restoreTracking = restoreState.AddSafeStateMachineBehaviour<VRCAnimatorTrackingControl>();
+            restoreTracking.trackingHead = VRC_AnimatorTrackingControl.TrackingType.Tracking;
+            restoreTracking.trackingLeftHand = VRC_AnimatorTrackingControl.TrackingType.Tracking;
+            restoreTracking.trackingRightHand = VRC_AnimatorTrackingControl.TrackingType.Tracking;
+            restoreTracking.trackingHip = VRC_AnimatorTrackingControl.TrackingType.Tracking;
+            restoreTracking.trackingLeftFoot = VRC_AnimatorTrackingControl.TrackingType.Tracking;
+            restoreTracking.trackingRightFoot = VRC_AnimatorTrackingControl.TrackingType.Tracking;
+            restoreTracking.trackingLeftFingers = VRC_AnimatorTrackingControl.TrackingType.Tracking;
+            restoreTracking.trackingRightFingers = VRC_AnimatorTrackingControl.TrackingType.Tracking;
+
+            var gestureOn = restoreState.AddSafeStateMachineBehaviour<VRCPlayableLayerControl>();
+            gestureOn.layer = VRC_PlayableLayerControl.BlendableLayer.Gesture;
+            gestureOn.goalWeight = 1f;
+
+            // Desktop / 3pt VR の Crouch・Prone 中に解除したとき用:
+            // GoGoLoco 等の座り・伏せ脚を IK で崩さないよう LeftFoot / RightFoot は Animation のまま保持し、
+            // 立ち上がり（Upright > 0.7）または 4pt+/FBT 切り替え時に Restore 経由で足も Tracking へ戻す。
+            var restoreLowPostureState = layer.stateMachine.AddState("RestoreLowPosture");
+            restoreLowPostureState.writeDefaultValues = writeDefault_;
+            restoreLowPostureState.motion = MotionBuilder.NoneAnimation;
+
+            var restoreLowTracking = restoreLowPostureState.AddSafeStateMachineBehaviour<VRCAnimatorTrackingControl>();
+            restoreLowTracking.trackingHead = VRC_AnimatorTrackingControl.TrackingType.Tracking;
+            restoreLowTracking.trackingLeftHand = VRC_AnimatorTrackingControl.TrackingType.Tracking;
+            restoreLowTracking.trackingRightHand = VRC_AnimatorTrackingControl.TrackingType.Tracking;
+            restoreLowTracking.trackingHip = VRC_AnimatorTrackingControl.TrackingType.Tracking;
+            restoreLowTracking.trackingLeftFoot = VRC_AnimatorTrackingControl.TrackingType.Animation;
+            restoreLowTracking.trackingRightFoot = VRC_AnimatorTrackingControl.TrackingType.Animation;
+            restoreLowTracking.trackingLeftFingers = VRC_AnimatorTrackingControl.TrackingType.Tracking;
+            restoreLowTracking.trackingRightFingers = VRC_AnimatorTrackingControl.TrackingType.Tracking;
+
+            var gestureOnLow = restoreLowPostureState.AddSafeStateMachineBehaviour<VRCPlayableLayerControl>();
+            gestureOnLow.layer = VRC_PlayableLayerControl.BlendableLayer.Gesture;
+            gestureOnLow.goalWeight = 1f;
+
+            var enterPre = unfrozenState.MakeTransition(preFreezeState, false);
+            enterPre.conditions = new[]
+            {
+                new AnimatorCondition
+                {
+                    mode = AnimatorConditionMode.If,
+                    parameter = freezeParam,
+                }
+            };
+
+            var preToFrozen = preFreezeState.MakeTransition(frozenState, true);
+            preToFrozen.exitTime = 1f;
+
+            var preCancel = preFreezeState.MakeTransition(unfrozenState, false);
+            preCancel.conditions = new[]
+            {
+                new AnimatorCondition
+                {
+                    mode = AnimatorConditionMode.IfNot,
+                    parameter = freezeParam,
+                }
+            };
+
+            // 解除遷移はループ遷移より先に積んで最優先にする
+            var exitLowPosture = frozenState.MakeTransition(restoreLowPostureState, false);
+            exitLowPosture.conditions = new[]
+            {
+                new AnimatorCondition
+                {
+                    mode = AnimatorConditionMode.IfNot,
+                    parameter = freezeParam,
+                },
+                new AnimatorCondition
+                {
+                    mode = AnimatorConditionMode.Less,
+                    parameter = "Upright",
+                    threshold = 0.7f,
+                },
+                new AnimatorCondition
+                {
+                    mode = AnimatorConditionMode.Less,
+                    parameter = "TrackingType",
+                    threshold = 4,
+                },
+            };
+
+            var exit = frozenState.MakeTransition(restoreState, false);
+            exit.conditions = new[]
+            {
+                new AnimatorCondition
+                {
+                    mode = AnimatorConditionMode.IfNot,
+                    parameter = freezeParam,
+                }
+            };
+
+            // 固定中に Base 側（GoGoLoco 等）が Stand/Crouch/Prone を切り替えてトラッキングを上書きしても
+            // 即座に Animation ロックを維持し続けるためのループ遷移
+            AnimatorUtility.CreateLoopTransition(frozenState, dummyParam, true);
+
+            var lowReFreeze = restoreLowPostureState.MakeTransition(preFreezeState, false);
+            lowReFreeze.conditions = new[]
+            {
+                new AnimatorCondition
+                {
+                    mode = AnimatorConditionMode.If,
+                    parameter = freezeParam,
+                }
+            };
+
+            var lowStandUp = restoreLowPostureState.MakeTransition(restoreState, false);
+            lowStandUp.conditions = new[]
+            {
+                new AnimatorCondition
+                {
+                    mode = AnimatorConditionMode.Greater,
+                    parameter = "Upright",
+                    threshold = 0.7f,
+                }
+            };
+
+            var lowToFbt = restoreLowPostureState.MakeTransition(restoreState, false);
+            lowToFbt.conditions = new[]
+            {
+                new AnimatorCondition
+                {
+                    mode = AnimatorConditionMode.Greater,
+                    parameter = "TrackingType",
+                    threshold = 3,
+                }
+            };
+
+            var restoreDone = restoreState.MakeTransition(unfrozenState, true);
+            restoreDone.exitTime = 1f;
 
             return layer;
         }

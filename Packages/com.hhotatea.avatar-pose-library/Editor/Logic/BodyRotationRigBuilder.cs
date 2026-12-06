@@ -98,48 +98,50 @@ namespace com.hhotatea.avatar_pose_library.logic
         /// <returns>作成したリグのルート Transform。アーマチュアが無い場合は null</returns>
         public static Transform EnsureRig(GameObject avatarRoot)
         {
+            return EnsureRig(avatarRoot, false);
+        }
+
+        public static Transform EnsureRig(GameObject avatarRoot, bool includeFreezeAnchor)
+        {
+            return EnsureRig(avatarRoot, includeFreezeAnchor, false);
+        }
+
+        public static Transform EnsureRig(GameObject avatarRoot, bool includeFreezeAnchor, bool includeFreezeLateJoinSync)
+        {
             if (avatarRoot == null)
             {
                 throw new ArgumentNullException(nameof(avatarRoot));
             }
 
+            var wantLateJoinSync = includeFreezeAnchor && includeFreezeLateJoinSync;
+
             var existing = avatarRoot.transform.Find(ConstVariables.BodyRotationRigRootName);
             if (existing != null)
             {
-                // 既存のリグはそのまま使いますが、形が崩れている場合は作り直します。
-                //
-                // 壊れたリグを無条件に返すと、鎖は回るのに体が付いてこない状態になり、
-                // 原因の分からない「体が回らない」という症状だけが残ります。
-                // 古い方式（アーマチュアを鎖の配下へ付け替えていた頃）のリグが
-                // シーンに残っている場合も、ここで検出して作り直します。
                 string invalidReason;
-                if (IsRigValid(existing, FindArmatureRoot(avatarRoot), out invalidReason))
+                if (IsRigValid(avatarRoot, existing, FindArmatureRoot(avatarRoot), includeFreezeAnchor, wantLateJoinSync, out invalidReason))
                 {
+                    if (includeFreezeAnchor)
+                    {
+                        EnsureSkinnedMeshAnchors(avatarRoot, FindArmatureRoot(avatarRoot));
+                    }
                     return existing;
                 }
 
                 Debug.LogWarning(
                     "AvatarPoseLibrary: Rebuilding the body rotation rig. " + invalidReason);
-                // DestroyRig は旧方式のリグならアーマチュアを元の位置へ戻すため、
-                // 作り直す前に一度片付けます。以降の探索はその結果を見ます。
                 DestroyRig(avatarRoot);
             }
 
             var armature = FindArmatureRoot(avatarRoot);
             if (armature == null)
             {
-                // ビルドを止めない。回転できないだけなので警告に留めます。
                 Debug.LogWarning(
                     "AvatarPoseLibrary: Could not find the armature root for the body rotation rig. " +
-                    "Body rotation is disabled for this avatar.");
+                    "Body rotation and avatar freeze are disabled for this avatar.");
                 return null;
             }
 
-            // 回転の支点を Hips に合わせます。
-            //
-            // 旧実装はクリップの RootQ（Hips の回転）を書き換えていたため、
-            // 体は Hips を支点に回っていました。鎖をアバタールートの原点に置くと
-            // 支点が足元になり、90 度傾けたときに体全体が弧を描いて大きく移動します。
             var hips = FindHips(avatarRoot);
             if (hips == null)
             {
@@ -152,28 +154,290 @@ namespace com.hhotatea.avatar_pose_library.logic
 
             var rigRoot = new GameObject(ConstVariables.BodyRotationRigRootName);
             rigRoot.transform.SetParent(avatarRoot.transform, false);
-            // 位置だけを支点へ移動します。回転は付けないため、
-            // 子の Y → X → Z はアバターのローカル軸のまま回ります。
             rigRoot.transform.position = pivotWorld;
 
-            // 高さスライダーは回転チェーンの外側に置きます。
-            // 内側（Y の下）に置くと、回したときに高さの向きまで一緒に回り、
-            // 体を横倒しにした状態でスライダーが横方向の移動になってしまいます。
             var leaf = CreateChild(rigRoot.transform, HeightName);
             foreach (var axisName in AxisOrder)
             {
                 leaf = CreateChild(leaf, axisName);
             }
 
-            // 支点から見たアーマチュアの位置を、鎖の内側に置いておきます。
-            // 鎖が回るとこの点も一緒に回るので、位置制約はこれをコピーするだけで
-            // 「支点を中心に回した位置」になります。
             var offset = CreateChild(leaf, OffsetName);
             offset.position = armature.position;
 
-            AttachConstraints(armature, leaf, offset);
+            if (includeFreezeAnchor)
+            {
+                var freezeAnchor = CreateFreezeAnchor(avatarRoot.transform, offset, leaf, wantLateJoinSync);
+                AttachConstraints(armature, freezeAnchor, freezeAnchor);
+                EnsureSkinnedMeshAnchors(avatarRoot, armature);
+            }
+            else
+            {
+                AttachConstraints(armature, leaf, offset);
+            }
 
             return rigRoot.transform;
+        }
+
+        static readonly HumanBodyBones[] FreezeSnapshotBones =
+        {
+            HumanBodyBones.Hips,
+            HumanBodyBones.Spine,
+            HumanBodyBones.Chest,
+            HumanBodyBones.UpperChest,
+            HumanBodyBones.Neck,
+            HumanBodyBones.Head,
+            HumanBodyBones.LeftShoulder,
+            HumanBodyBones.LeftUpperArm,
+            HumanBodyBones.LeftLowerArm,
+            HumanBodyBones.LeftHand,
+            HumanBodyBones.LeftThumbProximal,
+            HumanBodyBones.LeftThumbIntermediate,
+            HumanBodyBones.LeftThumbDistal,
+            HumanBodyBones.LeftIndexProximal,
+            HumanBodyBones.LeftIndexIntermediate,
+            HumanBodyBones.LeftIndexDistal,
+            HumanBodyBones.LeftMiddleProximal,
+            HumanBodyBones.LeftMiddleIntermediate,
+            HumanBodyBones.LeftMiddleDistal,
+            HumanBodyBones.LeftRingProximal,
+            HumanBodyBones.LeftRingIntermediate,
+            HumanBodyBones.LeftRingDistal,
+            HumanBodyBones.LeftLittleProximal,
+            HumanBodyBones.LeftLittleIntermediate,
+            HumanBodyBones.LeftLittleDistal,
+            HumanBodyBones.RightShoulder,
+            HumanBodyBones.RightUpperArm,
+            HumanBodyBones.RightLowerArm,
+            HumanBodyBones.RightHand,
+            HumanBodyBones.RightThumbProximal,
+            HumanBodyBones.RightThumbIntermediate,
+            HumanBodyBones.RightThumbDistal,
+            HumanBodyBones.RightIndexProximal,
+            HumanBodyBones.RightIndexIntermediate,
+            HumanBodyBones.RightIndexDistal,
+            HumanBodyBones.RightMiddleProximal,
+            HumanBodyBones.RightMiddleIntermediate,
+            HumanBodyBones.RightMiddleDistal,
+            HumanBodyBones.RightRingProximal,
+            HumanBodyBones.RightRingIntermediate,
+            HumanBodyBones.RightRingDistal,
+            HumanBodyBones.RightLittleProximal,
+            HumanBodyBones.RightLittleIntermediate,
+            HumanBodyBones.RightLittleDistal,
+            HumanBodyBones.LeftUpperLeg,
+            HumanBodyBones.LeftLowerLeg,
+            HumanBodyBones.LeftFoot,
+            HumanBodyBones.LeftToes,
+            HumanBodyBones.RightUpperLeg,
+            HumanBodyBones.RightLowerLeg,
+            HumanBodyBones.RightFoot,
+            HumanBodyBones.RightToes,
+        };
+
+        const string FreezeBoneHelperPrefix = "Bone_";
+
+        static Transform CreateFreezeAnchor(Transform avatarRoot, Transform offsetSource, Transform rotationRef, bool includeLateJoinSync)
+        {
+            var existingAnchor = avatarRoot.Find(ConstVariables.AvatarFreezeAnchorName);
+            if (existingAnchor != null)
+            {
+                UnityEngine.Object.DestroyImmediate(existingAnchor.gameObject);
+            }
+
+            var anchorObj = new GameObject(ConstVariables.AvatarFreezeAnchorName);
+            var anchor = anchorObj.transform;
+            anchor.SetParent(avatarRoot, false);
+            anchor.position = offsetSource.position;
+            anchor.rotation = rotationRef.rotation;
+            anchor.localScale = Vector3.one;
+
+            var pc = anchorObj.AddComponent<VRCParentConstraint>();
+            pc.TargetTransform = null;
+            pc.PositionAtRest = anchor.localPosition;
+            pc.RotationAtRest = anchor.localRotation.eulerAngles;
+            pc.AffectsPositionX = true;
+            pc.AffectsPositionY = true;
+            pc.AffectsPositionZ = true;
+            pc.AffectsRotationX = true;
+            pc.AffectsRotationY = true;
+            pc.AffectsRotationZ = true;
+            pc.GlobalWeight = 1f;
+            pc.FreezeToWorld = false;
+            pc.RebakeOffsetsWhenUnfrozen = false;
+            pc.Sources.Add(new VRCConstraintSource(offsetSource, 1f, Vector3.zero, Vector3.zero));
+            if (includeLateJoinSync)
+            {
+                var remoteAnchor = FreezeLateJoinSyncBuilder.EnsureWorldSyncRig(avatarRoot, anchor);
+                if (remoteAnchor != null)
+                {
+                    pc.Sources.Add(new VRCConstraintSource(remoteAnchor, 0f, Vector3.zero, Vector3.zero));
+                }
+            }
+            else
+            {
+                FreezeLateJoinSyncBuilder.DestroyWorldSyncRig(avatarRoot);
+            }
+            pc.Locked = true;
+            pc.IsActive = true;
+
+            CreateFreezeBoneConstraints(avatarRoot, anchor);
+
+            return anchor;
+        }
+
+        /// <summary>
+        /// 主要 Humanoid ボーン（腰・背骨・首・頭・両腕・両脚）それぞれに対し、
+        /// AnimPoseFreezeAnchor 配下の専用ヘルパーから TargetTransform 経由で
+        /// ワールド固定（FreezeToWorld）できる VRCConstraint を配置します。
+        ///
+        /// 【重要：VRChat ランタイム（Application.isPlaying == true）における制約仕様】
+        /// ・VRCConstraintBase.OnDisable() は Play モード／VRChat 実機では UnregisterConstraint() を
+        ///   呼ばず早期リターンするため、m_Enabled=false や IsActive=false へ直接落とすだけでは
+        ///   ネイティブ側の FreezeToWorldHasTrs キャッシュがクリアされず、2回目以降の再固定が
+        ///   1回目の場所・ポーズへ戻ってしまいます。
+        /// ・そのため全ヘルパーを常に m_Enabled=true（スポーン時に Start() で即登録・0F 遅延）とし、
+        ///   非固定時は IsActive=false・Affects*=false（負荷ゼロ・干渉ゼロ）、
+        ///   固定時は IsActive=true・GlobalWeight=1・FreezeToWorld=true・Affects*=true（0F で生ポーズを固定）、
+        ///   解除直後の短時間（ResetCache: 0.08s）だけ IsActive=true・GlobalWeight=0・FreezeToWorld=false・
+        ///   Affects*=false で VRCConstraintJob を通過させて FreezeToWorldHasTrs を確実に false へ
+        ///   クリアしつつ全軸オフ（AtRest フラッシュゼロ）でボーンに一切干渉しない構成にします。
+        /// ・ボーン本体ではなくヘルパー GameObject に制約を置くことで、
+        ///   既存ギミックの制約や PhysBone との衝突・バインディング競合を防ぎます。
+        /// </summary>
+        static void CreateFreezeBoneConstraints(Transform avatarRoot, Transform anchor)
+        {
+            var animator = avatarRoot.GetComponent<Animator>();
+            if (animator == null || !animator.isHuman)
+            {
+                return;
+            }
+
+            foreach (var boneId in FreezeSnapshotBones)
+            {
+                var boneTransform = animator.GetBoneTransform(boneId);
+                if (boneTransform == null)
+                {
+                    continue;
+                }
+
+                var helperObj = new GameObject(FreezeBoneHelperPrefix + boneId);
+                helperObj.transform.SetParent(anchor, false);
+                helperObj.transform.localPosition = Vector3.zero;
+                helperObj.transform.localRotation = Quaternion.identity;
+                helperObj.transform.localScale = Vector3.one;
+
+                if (boneId == HumanBodyBones.Hips)
+                {
+                    var bpc = helperObj.AddComponent<VRCParentConstraint>();
+                    bpc.TargetTransform = boneTransform;
+                    bpc.PositionAtRest = boneTransform.localPosition;
+                    bpc.RotationAtRest = boneTransform.localRotation.eulerAngles;
+                    bpc.AffectsPositionX = false;
+                    bpc.AffectsPositionY = false;
+                    bpc.AffectsPositionZ = false;
+                    bpc.AffectsRotationX = false;
+                    bpc.AffectsRotationY = false;
+                    bpc.AffectsRotationZ = false;
+                    bpc.Sources.Add(new VRCConstraintSource(avatarRoot, 1f, Vector3.zero, Vector3.zero));
+                    bpc.Locked = true;
+                    bpc.RebakeOffsetsWhenUnfrozen = false;
+                    bpc.IsActive = false;
+                    bpc.GlobalWeight = 0f;
+                    bpc.FreezeToWorld = false;
+                    bpc.enabled = true;
+                }
+                else
+                {
+                    var brc = helperObj.AddComponent<VRCRotationConstraint>();
+                    brc.TargetTransform = boneTransform;
+                    brc.RotationAtRest = boneTransform.localRotation.eulerAngles;
+                    brc.AffectsRotationX = false;
+                    brc.AffectsRotationY = false;
+                    brc.AffectsRotationZ = false;
+                    brc.Sources.Add(new VRCConstraintSource(avatarRoot, 1f, Vector3.zero, Vector3.zero));
+                    brc.Locked = true;
+                    brc.RebakeOffsetsWhenUnfrozen = false;
+                    brc.IsActive = false;
+                    brc.GlobalWeight = 0f;
+                    brc.FreezeToWorld = false;
+                    brc.enabled = true;
+                }
+            }
+        }
+
+        /// <summary>
+        /// Avatar Freeze 中にプレイヤーが遠くへ歩いてもメッシュがカリング・暗転しないよう、
+        /// rootBone が未設定（または Armature 外）の SkinnedMeshRenderer を Hips 基準に固定し、
+        /// probeAnchor 未設定のものへ Chest / Hips を設定します。
+        /// Modular Avatar 等で後から統合された衣装メッシュも含めて保護するため、
+        /// 最適化フェーズ前にも呼び出せます。
+        /// </summary>
+        public static void EnsureSkinnedMeshAnchors(GameObject avatarRoot)
+        {
+            if (avatarRoot == null)
+            {
+                return;
+            }
+            EnsureSkinnedMeshAnchors(avatarRoot, FindArmatureRoot(avatarRoot));
+        }
+
+        static void EnsureSkinnedMeshAnchors(GameObject avatarRoot, Transform armature)
+        {
+            if (avatarRoot == null || armature == null)
+            {
+                return;
+            }
+
+            var hips = FindHips(avatarRoot);
+            if (hips == null)
+            {
+                return;
+            }
+
+            var animator = avatarRoot.GetComponent<Animator>();
+            Transform probeBone = null;
+            if (animator != null)
+            {
+                // Keep FX curves (including VRCParentConstraint.FreezeToWorld) evaluating even when
+                // the frozen decoy is out of the camera frustum (e.g. far behind the walking player).
+                animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
+                if (animator.isHuman)
+                {
+                    probeBone = animator.GetBoneTransform(HumanBodyBones.Chest);
+                }
+            }
+            if (probeBone == null)
+            {
+                probeBone = hips;
+            }
+
+            foreach (var smr in avatarRoot.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+            {
+                if (smr == null)
+                {
+                    continue;
+                }
+
+                if (smr.rootBone == null || !smr.rootBone.IsChildOf(armature))
+                {
+                    var worldBounds = smr.bounds;
+                    smr.rootBone = hips;
+                    var localCenter = hips.InverseTransformPoint(worldBounds.center);
+                    var extents = worldBounds.extents;
+                    var m = hips.worldToLocalMatrix;
+                    var localExtents = new Vector3(
+                        Mathf.Abs(m.m00) * extents.x + Mathf.Abs(m.m01) * extents.y + Mathf.Abs(m.m02) * extents.z,
+                        Mathf.Abs(m.m10) * extents.x + Mathf.Abs(m.m11) * extents.y + Mathf.Abs(m.m12) * extents.z,
+                        Mathf.Abs(m.m20) * extents.x + Mathf.Abs(m.m21) * extents.y + Mathf.Abs(m.m22) * extents.z);
+                    smr.localBounds = new Bounds(localCenter, localExtents * 2f);
+                }
+
+                if (smr.probeAnchor == null)
+                {
+                    smr.probeAnchor = probeBone;
+                }
+            }
         }
 
         /// <summary>
@@ -185,10 +449,8 @@ namespace com.hhotatea.avatar_pose_library.logic
         /// <param name="rig">調べるリグのルート</param>
         /// <param name="armature">アバタールート直下のアーマチュア。解決できなければ null</param>
         /// <param name="reason">壊れていると判断した理由。警告にそのまま出します</param>
-        static bool IsRigValid(Transform rig, Transform armature, out string reason)
+        static bool IsRigValid(GameObject avatarRoot, Transform rig, Transform armature, bool includeFreezeAnchor, bool includeFreezeLateJoinSync, out string reason)
         {
-            // 鎖の途中が欠けていると、Animator のバインディングパスが解決できません。
-            // 高さ用の Transform も鎖の一部なので、無ければ作り直します。
             var leaf = rig.Find(HeightName);
             if (leaf == null)
             {
@@ -219,34 +481,88 @@ namespace com.hhotatea.avatar_pose_library.logic
                 return false;
             }
 
-            // 旧方式のリグはアーマチュアを鎖の配下へ付け替えていました。
-            // そのまま使うとボーンパスの先頭に鎖が挟まり、ポーズのクリップが解決できません。
             if (armature == rig || armature.IsChildOf(rig))
             {
                 reason = $"The armature '{armature.name}' is parented under the rig.";
                 return false;
             }
 
-            // 制約が外れていると、鎖だけが回って体が付いてきません。
+            Transform expectedRotSource = leaf;
+            Transform expectedPosSource = offset;
+            if (includeFreezeAnchor)
+            {
+                var anchor = avatarRoot.transform.Find(ConstVariables.AvatarFreezeAnchorName);
+                if (anchor == null)
+                {
+                    reason = $"Missing '{ConstVariables.AvatarFreezeAnchorName}' for avatar freeze.";
+                    return false;
+                }
+                var pc = anchor.GetComponent<VRCParentConstraint>();
+                if (pc == null || !pc.IsActive || !pc.Locked || !UsesSource(pc, offset))
+                {
+                    reason = $"'{ConstVariables.AvatarFreezeAnchorName}' does not have a valid VRCParentConstraint driven by the rig.";
+                    return false;
+                }
+                var animator = avatarRoot.GetComponent<Animator>();
+                if (animator != null && animator.isHuman)
+                {
+                    foreach (var boneId in FreezeSnapshotBones)
+                    {
+                        var boneTransform = animator.GetBoneTransform(boneId);
+                        if (boneTransform == null)
+                        {
+                            continue;
+                        }
+
+                        var helper = anchor.Find(FreezeBoneHelperPrefix + boneId);
+                        if (boneId == HumanBodyBones.Hips)
+                        {
+                            var hipsPc = helper != null ? helper.GetComponent<VRCParentConstraint>() : null;
+                            if (hipsPc == null || hipsPc.TargetTransform != boneTransform || !hipsPc.Locked ||
+                                !hipsPc.enabled || hipsPc.AffectsPositionX || hipsPc.AffectsRotationX)
+                            {
+                                reason = $"'{ConstVariables.AvatarFreezeAnchorName}' per-bone live pose freeze constraints need rebuild.";
+                                return false;
+                            }
+                        }
+                        else
+                        {
+                            var brc = helper != null ? helper.GetComponent<VRCRotationConstraint>() : null;
+                            if (brc == null || brc.TargetTransform != boneTransform || !brc.Locked ||
+                                !brc.enabled || brc.AffectsRotationX)
+                            {
+                                reason = $"'{ConstVariables.AvatarFreezeAnchorName}' missing or invalid freeze constraint for '{boneId}'.";
+                                return false;
+                            }
+                        }
+                    }
+                }
+                if (includeFreezeLateJoinSync)
+                {
+                    Transform remoteAnchor;
+                    if (!FreezeLateJoinSyncBuilder.IsWorldSyncRigValid(avatarRoot.transform, anchor, out remoteAnchor, out reason))
+                    {
+                        return false;
+                    }
+                }
+                expectedRotSource = anchor;
+                expectedPosSource = anchor;
+            }
+
             var hasRotation = false;
             foreach (var constraint in armature.GetComponents<UnityEngine.Animations.RotationConstraint>())
             {
-                if (!UsesLegacySource(constraint, leaf))
+                if (!UsesLegacySource(constraint, expectedRotSource))
                 {
                     continue;
                 }
 
-                // Locked が外れていると、アーマチュアが動くたびに
-                // RotationOffset が今の姿勢から計算し直され、支点がずれます。
-                // 見た目が静かに壊れるため、作り直しの対象にします。
                 if (!constraint.locked)
                 {
                     reason = $"'{armature.name}' has a RotationConstraint driven by the rig, but it is not locked.";
                     return false;
                 }
 
-                // 制約が無効・Weight 0 のままだと、鎖だけが回って体が付いてきません。
-                // 見た目が静かに壊れるため、こちらも作り直しの対象にします。
                 if (!constraint.constraintActive || constraint.weight <= 0f)
                 {
                     reason = $"'{armature.name}' has a RotationConstraint driven by the rig, but it is inactive or its weight is 0.";
@@ -266,7 +582,7 @@ namespace com.hhotatea.avatar_pose_library.logic
             var hasPosition = false;
             foreach (var constraint in armature.GetComponents<UnityEngine.Animations.PositionConstraint>())
             {
-                if (!UsesLegacySource(constraint, offset))
+                if (!UsesLegacySource(constraint, expectedPosSource))
                 {
                     continue;
                 }
@@ -581,10 +897,6 @@ namespace com.hhotatea.avatar_pose_library.logic
 
             if (UsesRigHeight(poseLibrary))
             {
-                // 高さスライダーもこのコントローラーで扱います。
-                // ポーズ側のクリップはアーマチュアのローカル空間で高さを足すため、
-                // 体を回すと高さの向きも一緒に傾いてしまいます。
-                // 回らない Transform を動かせば、傾きに関係なく上下します。
                 controller.AddParameter(new AnimatorControllerParameter
                 {
                     name = $"{ConstVariables.HeightParamPrefix}_{poseLibrary.Guid}",
@@ -593,7 +905,22 @@ namespace com.hhotatea.avatar_pose_library.logic
                 });
             }
 
-            AddLayers(controller, poseLibrary, ResolveConstraintBindingPath(avatarRoot));
+            if (poseLibrary.UseAvatarFreeze)
+            {
+                controller.AddParameter(new AnimatorControllerParameter
+                {
+                    name = $"{ConstVariables.AvatarFreezeParamPrefix}_{poseLibrary.Guid}",
+                    type = AnimatorControllerParameterType.Bool,
+                    defaultBool = false,
+                });
+
+                if (poseLibrary.UseFreezeLateJoinSync)
+                {
+                    FreezeLateJoinSyncBuilder.AddWorldSyncParameters(controller, poseLibrary.Guid);
+                }
+            }
+
+            AddLayers(controller, poseLibrary, ResolveConstraintBindingPath(avatarRoot), avatarRoot);
             BodyRotationPivotCurveBuilder.AddPivotLayer(controller, poseLibrary, avatarRoot);
             return controller;
         }
@@ -606,10 +933,10 @@ namespace com.hhotatea.avatar_pose_library.logic
         /// </summary>
         public static void AddLayers(AnimatorController controller, AvatarPoseData poseLibrary)
         {
-            AddLayers(controller, poseLibrary, null);
+            AddLayers(controller, poseLibrary, null, null);
         }
 
-        static void AddLayers(AnimatorController controller, AvatarPoseData poseLibrary, string constraintPath)
+        static void AddLayers(AnimatorController controller, AvatarPoseData poseLibrary, string constraintPath, GameObject avatarRoot)
         {
             // 回転軸・角度範囲は ConstVariables.BodyRotationAxes が唯一の定義元です。
             if (poseLibrary.UseBodyRotationParam)
@@ -624,6 +951,436 @@ namespace com.hhotatea.avatar_pose_library.logic
             {
                 AddHeightLayer(controller, poseLibrary, constraintPath);
             }
+
+            if (poseLibrary.UseAvatarFreeze)
+            {
+                AddAvatarFreezeLayer(controller, poseLibrary, constraintPath, avatarRoot);
+                if (poseLibrary.UseFreezeLateJoinSync &&
+                    avatarRoot != null &&
+                    avatarRoot.transform.Find(ConstVariables.AvatarFreezeWorldSyncRootName) != null)
+                {
+                    FreezeLateJoinSyncBuilder.AddWorldSyncLayers(controller, poseLibrary);
+                }
+            }
+        }
+
+        enum FreezeClipMode
+        {
+            Unfrozen,
+            Frozen,
+            ResetCache,
+            FrozenPosePlay,
+            RemoteWaitSync,
+            RemoteSnap,
+            RemoteFrozen,
+            RemoteFrozenPosePlay,
+        }
+
+        const float FreezeCaptureDuration = 0.05f;
+        const float FreezeResetCacheDuration = 0.08f;
+        const float FreezeRemoteSnapDuration = 0.08f;
+
+        static void AddAvatarFreezeLayer(AnimatorController controller, AvatarPoseData poseLibrary, string constraintPath, GameObject avatarRoot)
+        {
+            var freezeParam = $"{ConstVariables.AvatarFreezeParamPrefix}_{poseLibrary.Guid}";
+            var playParam = $"{ConstVariables.OnPlayParamPrefix}_{poseLibrary.Guid}";
+            var layerName = $"{ConstVariables.AvatarFreezeRigLayerPrefix}_{poseLibrary.Guid}";
+            var useLateJoinSync = poseLibrary.UseFreezeLateJoinSync &&
+                                  avatarRoot != null &&
+                                  avatarRoot.transform.Find(ConstVariables.AvatarFreezeWorldSyncRootName) != null;
+
+            var layer = new AnimatorControllerLayer
+            {
+                name = layerName,
+                defaultWeight = 1f,
+                stateMachine = new AnimatorStateMachine(),
+                blendingMode = AnimatorLayerBlendingMode.Override,
+            };
+            controller.AddLayer(layer);
+
+            var actualLayer = controller.layers[controller.layers.Length - 1];
+
+            var unfrozenState = actualLayer.stateMachine.AddState("Unfrozen");
+            unfrozenState.writeDefaultValues = false;
+            unfrozenState.motion = BuildAvatarFreezeClip(FreezeClipMode.Unfrozen, constraintPath, avatarRoot, 1f / 60f, useLateJoinSync);
+            actualLayer.stateMachine.defaultState = unfrozenState;
+
+            // 固定開始直後の 0.05s で必ず 1 回、Anchor＋52ボーン（体22＋指30）の
+            // 初期ポーズをネイティブ側 FreezeToWorldTrs へキャプチャする。
+            // これにより、固定中に APL ポーズ／ラジアルを切り替えたあと 0% に戻しても
+            // 常に「最初に Freeze を押した瞬間のポーズ」へ正確に復帰できる。
+            var captureState = actualLayer.stateMachine.AddState("CaptureFreeze");
+            captureState.writeDefaultValues = false;
+            captureState.motion = BuildAvatarFreezeClip(FreezeClipMode.Frozen, constraintPath, avatarRoot, FreezeCaptureDuration, useLateJoinSync, "AnimPoseFreeze_Capture");
+
+            // ポーズ未選択時（AnimPosePlay < 0.5 / ラジアル 0%）：
+            // キャプチャ済みの初期ポーズ（FreezeToWorldTrs）を 52 ボーン制約で 1:1 静止保持する。
+            var frozenState = actualLayer.stateMachine.AddState("Frozen");
+            frozenState.writeDefaultValues = false;
+            frozenState.motion = BuildAvatarFreezeClip(FreezeClipMode.Frozen, constraintPath, avatarRoot, 1f / 60f, useLateJoinSync);
+
+            // 固定中＋APL ポーズ再生中（AnimPosePlay > 0.5）：
+            // Anchor のみ FreezeToWorld=1 でワールド固定したまま、52 ボーン制約は
+            // IsActive=0 / GlobalWeight=0 / FreezeToWorld=1 / Affects*=0 で一時休止する。
+            // IsActive=0 の間は VRCConstraintJob が早期リターンするため負荷ゼロでポーズを自由に
+            // 切り替えられ、同時に FreezeToWorldHasTrs と初期ポーズのキャッシュも保持され続ける。
+            // ラジアルを 0% に戻すと Frozen へ即遷移して初期ポーズへそのまま復帰する。
+            var frozenPosePlayState = actualLayer.stateMachine.AddState("FrozenPosePlay");
+            frozenPosePlayState.writeDefaultValues = false;
+            frozenPosePlayState.motion = BuildAvatarFreezeClip(FreezeClipMode.FrozenPosePlay, constraintPath, avatarRoot, 1f / 60f, useLateJoinSync);
+
+            // 解除直後の短時間（0.08s）だけ IsActive=1 / FreezeToWorld=0 / GlobalWeight=0 / Affects*=0 で
+            // VRCConstraintJob を確実に通過させ、Play モード／VRChat 実機でもネイティブ側の
+            // FreezeToWorldHasTrs キャッシュを完全にクリアする（全軸オフのため AtRest フラッシュは 0）。
+            // また exitTime 付きの多段ステート遷移のため AAO の EntryExitToBlendTree による縮退も防ぐ。
+            var resetCacheState = actualLayer.stateMachine.AddState("ResetCache");
+            resetCacheState.writeDefaultValues = false;
+            resetCacheState.motion = BuildAvatarFreezeClip(FreezeClipMode.ResetCache, constraintPath, avatarRoot, FreezeResetCacheDuration, useLateJoinSync);
+
+            if (!useLateJoinSync)
+            {
+                // Unfrozen -> CaptureFreeze（立ち・しゃがみ・伏せ・APLポーズいずれでも最初に初期ポーズを保存）
+                var enter = unfrozenState.MakeTransition(captureState, false);
+                enter.hasExitTime = false;
+                enter.hasFixedDuration = true;
+                enter.duration = 0f;
+                enter.conditions = new[]
+                {
+                    new AnimatorCondition
+                    {
+                        mode = AnimatorConditionMode.If,
+                        parameter = freezeParam,
+                    }
+                };
+            }
+            else
+            {
+                var sawUnfrozen = FreezeLateJoinSyncBuilder.SawUnfrozenParam(poseLibrary.Guid);
+                var readyParam = FreezeLateJoinSyncBuilder.ReadyParam(poseLibrary.Guid);
+
+                // Local Owner -> instant Frame-0 CaptureFreeze
+                var enterLocal = unfrozenState.MakeTransition(captureState, false);
+                enterLocal.hasExitTime = false;
+                enterLocal.hasFixedDuration = true;
+                enterLocal.duration = 0f;
+                enterLocal.conditions = new[]
+                {
+                    new AnimatorCondition { mode = AnimatorConditionMode.If, parameter = freezeParam },
+                    new AnimatorCondition { mode = AnimatorConditionMode.If, parameter = "IsLocal" },
+                };
+
+                // Existing Player (saw unfrozen for >= 3s) -> instant Frame-0 CaptureFreeze
+                var enterExisting = unfrozenState.MakeTransition(captureState, false);
+                enterExisting.hasExitTime = false;
+                enterExisting.hasFixedDuration = true;
+                enterExisting.duration = 0f;
+                enterExisting.conditions = new[]
+                {
+                    new AnimatorCondition { mode = AnimatorConditionMode.If, parameter = freezeParam },
+                    new AnimatorCondition { mode = AnimatorConditionMode.If, parameter = sawUnfrozen },
+                };
+
+                // Late Joiner -> wait for 12-bit world coordinates, then snap Anchor to RemoteAnchor (Place A)
+                var remoteWaitState = actualLayer.stateMachine.AddState("RemoteWaitSync");
+                remoteWaitState.writeDefaultValues = false;
+                remoteWaitState.motion = BuildAvatarFreezeClip(FreezeClipMode.RemoteWaitSync, constraintPath, avatarRoot, 1f / 60f, true);
+
+                var remoteSnapState = actualLayer.stateMachine.AddState("RemoteSnap");
+                remoteSnapState.writeDefaultValues = false;
+                remoteSnapState.motion = BuildAvatarFreezeClip(FreezeClipMode.RemoteSnap, constraintPath, avatarRoot, FreezeRemoteSnapDuration, true);
+
+                var remoteCaptureState = actualLayer.stateMachine.AddState("RemoteCapture");
+                remoteCaptureState.writeDefaultValues = false;
+                remoteCaptureState.motion = BuildAvatarFreezeClip(FreezeClipMode.RemoteFrozen, constraintPath, avatarRoot, FreezeCaptureDuration, true, "AnimPoseFreeze_RemoteCapture");
+
+                var remoteFrozenState = actualLayer.stateMachine.AddState("RemoteFrozen");
+                remoteFrozenState.writeDefaultValues = false;
+                remoteFrozenState.motion = BuildAvatarFreezeClip(FreezeClipMode.RemoteFrozen, constraintPath, avatarRoot, 1f / 60f, true);
+
+                var remoteFrozenPosePlayState = actualLayer.stateMachine.AddState("RemoteFrozenPosePlay");
+                remoteFrozenPosePlayState.writeDefaultValues = false;
+                remoteFrozenPosePlayState.motion = BuildAvatarFreezeClip(FreezeClipMode.RemoteFrozenPosePlay, constraintPath, avatarRoot, 1f / 60f, true);
+
+                AnimatorState remoteExitTarget = resetCacheState;
+                AnimatorState remotePoseExitTarget = resetCacheState;
+
+                var enterLate = unfrozenState.MakeTransition(remoteWaitState, false);
+                enterLate.hasExitTime = false;
+                enterLate.hasFixedDuration = true;
+                enterLate.duration = 0f;
+                enterLate.conditions = new[]
+                {
+                    new AnimatorCondition { mode = AnimatorConditionMode.If, parameter = freezeParam },
+                    new AnimatorCondition { mode = AnimatorConditionMode.IfNot, parameter = "IsLocal" },
+                    new AnimatorCondition { mode = AnimatorConditionMode.IfNot, parameter = sawUnfrozen },
+                };
+
+                var waitCancel = remoteWaitState.MakeTransition(resetCacheState, false);
+                waitCancel.conditions = new[] { new AnimatorCondition { mode = AnimatorConditionMode.IfNot, parameter = freezeParam } };
+
+                var waitToSnap = remoteWaitState.MakeTransition(remoteSnapState, false);
+                waitToSnap.conditions = new[] { new AnimatorCondition { mode = AnimatorConditionMode.If, parameter = readyParam } };
+
+                var snapCancel = remoteSnapState.MakeTransition(resetCacheState, false);
+                snapCancel.conditions = new[] { new AnimatorCondition { mode = AnimatorConditionMode.IfNot, parameter = freezeParam } };
+
+                var snapToCapture = remoteSnapState.MakeTransition(remoteCaptureState, true);
+                snapToCapture.exitTime = 1f;
+
+                var rCapCancel = remoteCaptureState.MakeTransition(resetCacheState, false);
+                rCapCancel.conditions = new[] { new AnimatorCondition { mode = AnimatorConditionMode.IfNot, parameter = freezeParam } };
+
+                var rCapToPose = remoteCaptureState.MakeTransition(remoteFrozenPosePlayState, true);
+                rCapToPose.exitTime = 1f;
+                rCapToPose.conditions = new[] { new AnimatorCondition { mode = AnimatorConditionMode.Greater, parameter = playParam, threshold = 0.5f } };
+
+                var rCapToFrozen = remoteCaptureState.MakeTransition(remoteFrozenState, true);
+                rCapToFrozen.exitTime = 1f;
+
+                var rFrozenCancel = remoteFrozenState.MakeTransition(remoteExitTarget, false);
+                rFrozenCancel.conditions = new[] { new AnimatorCondition { mode = AnimatorConditionMode.IfNot, parameter = freezeParam } };
+
+                var rFrozenToPose = remoteFrozenState.MakeTransition(remoteFrozenPosePlayState, false);
+                rFrozenToPose.conditions = new[] { new AnimatorCondition { mode = AnimatorConditionMode.Greater, parameter = playParam, threshold = 0.5f } };
+
+                var rPoseCancel = remoteFrozenPosePlayState.MakeTransition(remotePoseExitTarget, false);
+                rPoseCancel.conditions = new[] { new AnimatorCondition { mode = AnimatorConditionMode.IfNot, parameter = freezeParam } };
+
+                var rPoseToFrozen = remoteFrozenPosePlayState.MakeTransition(remoteFrozenState, false);
+                rPoseToFrozen.conditions = new[] { new AnimatorCondition { mode = AnimatorConditionMode.Less, parameter = playParam, threshold = 0.5f } };
+            }
+
+            // CaptureFreeze -> ResetCache（0.05s 以内に即解除された場合）
+            var captureCancel = captureState.MakeTransition(resetCacheState, false);
+            captureCancel.hasExitTime = false;
+            captureCancel.hasFixedDuration = true;
+            captureCancel.duration = 0f;
+            captureCancel.conditions = new[]
+            {
+                new AnimatorCondition
+                {
+                    mode = AnimatorConditionMode.IfNot,
+                    parameter = freezeParam,
+                }
+            };
+
+            // CaptureFreeze -> FrozenPosePlay（すでに APL ポーズ再生中なら 0.05s 後にポーズ切替可能状態へ）
+            var captureToPosePlay = captureState.MakeTransition(frozenPosePlayState, true);
+            captureToPosePlay.hasExitTime = true;
+            captureToPosePlay.exitTime = 1f;
+            captureToPosePlay.hasFixedDuration = true;
+            captureToPosePlay.duration = 0f;
+            captureToPosePlay.conditions = new[]
+            {
+                new AnimatorCondition
+                {
+                    mode = AnimatorConditionMode.Greater,
+                    parameter = playParam,
+                    threshold = 0.5f,
+                }
+            };
+
+            // CaptureFreeze -> Frozen（ポーズ未選択時はそのまま生ポーズ静止維持）
+            var captureToFrozen = captureState.MakeTransition(frozenState, true);
+            captureToFrozen.hasExitTime = true;
+            captureToFrozen.exitTime = 1f;
+            captureToFrozen.hasFixedDuration = true;
+            captureToFrozen.duration = 0f;
+
+            // Frozen -> ResetCache（解除、最優先）
+            var exit = frozenState.MakeTransition(resetCacheState, false);
+            exit.hasExitTime = false;
+            exit.hasFixedDuration = true;
+            exit.duration = 0f;
+            exit.conditions = new[]
+            {
+                new AnimatorCondition
+                {
+                    mode = AnimatorConditionMode.IfNot,
+                    parameter = freezeParam,
+                }
+            };
+
+            // Frozen -> FrozenPosePlay（固定中に APL ポーズ選択／ラジアル操作で即切替、初期ポーズキャッシュ維持）
+            var frozenToPosePlay = frozenState.MakeTransition(frozenPosePlayState, false);
+            frozenToPosePlay.hasExitTime = false;
+            frozenToPosePlay.hasFixedDuration = true;
+            frozenToPosePlay.duration = 0f;
+            frozenToPosePlay.conditions = new[]
+            {
+                new AnimatorCondition
+                {
+                    mode = AnimatorConditionMode.Greater,
+                    parameter = playParam,
+                    threshold = 0.5f,
+                }
+            };
+
+            // FrozenPosePlay -> ResetCache（解除、最優先）
+            var exitPosePlay = frozenPosePlayState.MakeTransition(resetCacheState, false);
+            exitPosePlay.hasExitTime = false;
+            exitPosePlay.hasFixedDuration = true;
+            exitPosePlay.duration = 0f;
+            exitPosePlay.conditions = new[]
+            {
+                new AnimatorCondition
+                {
+                    mode = AnimatorConditionMode.IfNot,
+                    parameter = freezeParam,
+                }
+            };
+
+            // FrozenPosePlay -> Frozen（ラジアル 0%／ポーズ解除時：キャッシュ済みの初期ポーズへ即復帰）
+            var posePlayToFrozen = frozenPosePlayState.MakeTransition(frozenState, false);
+            posePlayToFrozen.hasExitTime = false;
+            posePlayToFrozen.hasFixedDuration = true;
+            posePlayToFrozen.duration = 0f;
+            posePlayToFrozen.conditions = new[]
+            {
+                new AnimatorCondition
+                {
+                    mode = AnimatorConditionMode.Less,
+                    parameter = playParam,
+                    threshold = 0.5f,
+                }
+            };
+
+            var resetDone = resetCacheState.MakeTransition(unfrozenState, true);
+            resetDone.hasExitTime = true;
+            resetDone.exitTime = 1f;
+            resetDone.hasFixedDuration = true;
+            resetDone.duration = 0f;
+        }
+
+        static AnimationClip BuildAvatarFreezeClip(
+            FreezeClipMode mode,
+            string constraintPath,
+            GameObject avatarRoot,
+            float duration,
+            bool useLateJoinSync,
+            string clipNameOverride = null)
+        {
+            string clipName = clipNameOverride;
+            if (string.IsNullOrEmpty(clipName))
+            {
+                switch (mode)
+                {
+                    case FreezeClipMode.Frozen:
+                        clipName = "AnimPoseFreeze_On";
+                        break;
+                    case FreezeClipMode.ResetCache:
+                        clipName = "AnimPoseFreeze_Reset";
+                        break;
+                    case FreezeClipMode.FrozenPosePlay:
+                        clipName = "AnimPoseFreeze_PosePlay";
+                        break;
+                    case FreezeClipMode.RemoteWaitSync:
+                        clipName = "AnimPoseFreeze_RemoteWait";
+                        break;
+                    case FreezeClipMode.RemoteSnap:
+                        clipName = "AnimPoseFreeze_RemoteSnap";
+                        break;
+                    case FreezeClipMode.RemoteFrozen:
+                        clipName = "AnimPoseFreeze_RemoteFrozen";
+                        break;
+                    case FreezeClipMode.RemoteFrozenPosePlay:
+                        clipName = "AnimPoseFreeze_RemotePosePlay";
+                        break;
+                    default:
+                        clipName = "AnimPoseFreeze_Off";
+                        break;
+                }
+            }
+
+            var clip = new AnimationClip
+            {
+                name = clipName,
+                frameRate = 60f,
+                legacy = false,
+            };
+
+            bool useRemoteAnchor = mode == FreezeClipMode.RemoteSnap ||
+                                   mode == FreezeClipMode.RemoteFrozen ||
+                                   mode == FreezeClipMode.RemoteFrozenPosePlay;
+            bool anchorFrozen = mode == FreezeClipMode.Frozen ||
+                                mode == FreezeClipMode.FrozenPosePlay;
+            bool boneApplied = mode == FreezeClipMode.Frozen ||
+                               mode == FreezeClipMode.RemoteFrozen;
+            bool boneIsActive = mode == FreezeClipMode.Frozen ||
+                                mode == FreezeClipMode.RemoteFrozen ||
+                                mode == FreezeClipMode.ResetCache;
+            // FrozenPosePlay / RemoteFrozenPosePlay 中は IsActive=0 かつ FreezeToWorld=1 を維持し、
+            // ネイティブ側の初期ポーズキャッシュ（FreezeToWorldTrs）を壊さずにポーズ切替を許可する。
+            bool boneKeepFreezeFlag = mode == FreezeClipMode.Frozen ||
+                                      mode == FreezeClipMode.FrozenPosePlay ||
+                                      mode == FreezeClipMode.RemoteFrozen ||
+                                      mode == FreezeClipMode.RemoteFrozenPosePlay;
+            float boneActiveVal = boneIsActive ? 1f : 0f;
+            float boneApplyVal = boneApplied ? 1f : 0f;
+            float boneFreezeFlagVal = boneKeepFreezeFlag ? 1f : 0f;
+
+            var anchorPath = ConstVariables.AvatarFreezeAnchorName;
+            SetConstant(clip, anchorPath, typeof(VRCParentConstraint), "m_Enabled", 1f, duration);
+            SetConstant(clip, anchorPath, typeof(VRCParentConstraint), "IsActive", 1f, duration);
+            SetConstant(clip, anchorPath, typeof(VRCParentConstraint), "Locked", 1f, duration);
+            SetConstant(clip, anchorPath, typeof(VRCParentConstraint), "GlobalWeight", 1f, duration);
+            SetConstant(clip, anchorPath, typeof(VRCParentConstraint), "RebakeOffsetsWhenUnfrozen", 0f, duration);
+            SetConstant(clip, anchorPath, typeof(VRCParentConstraint), "FreezeToWorld", anchorFrozen ? 1f : 0f, duration);
+
+            if (useLateJoinSync)
+            {
+                bool worldOriginActive = mode != FreezeClipMode.Unfrozen &&
+                                         mode != FreezeClipMode.ResetCache;
+                bool remoteYawActive = mode == FreezeClipMode.RemoteWaitSync || useRemoteAnchor;
+                FreezeLateJoinSyncBuilder.AddAnchorAndWorldOriginCurves(
+                    clip, useRemoteAnchor, worldOriginActive, remoteYawActive, duration);
+            }
+
+            var anchorTransform = avatarRoot != null ? avatarRoot.transform.Find(anchorPath) : null;
+            if (anchorTransform != null)
+            {
+                for (int i = 0; i < anchorTransform.childCount; i++)
+                {
+                    var child = anchorTransform.GetChild(i);
+                    if (child == null || !child.name.StartsWith(FreezeBoneHelperPrefix, StringComparison.Ordinal))
+                    {
+                        continue;
+                    }
+
+                    var helperPath = $"{anchorPath}/{child.name}";
+                    if (child.GetComponent<VRCParentConstraint>() != null)
+                    {
+                        SetConstant(clip, helperPath, typeof(VRCParentConstraint), "m_Enabled", 1f, duration);
+                        SetConstant(clip, helperPath, typeof(VRCParentConstraint), "IsActive", boneActiveVal, duration);
+                        SetConstant(clip, helperPath, typeof(VRCParentConstraint), "Locked", 1f, duration);
+                        SetConstant(clip, helperPath, typeof(VRCParentConstraint), "RebakeOffsetsWhenUnfrozen", 0f, duration);
+                        SetConstant(clip, helperPath, typeof(VRCParentConstraint), "GlobalWeight", boneApplyVal, duration);
+                        SetConstant(clip, helperPath, typeof(VRCParentConstraint), "FreezeToWorld", boneFreezeFlagVal, duration);
+                        SetConstant(clip, helperPath, typeof(VRCParentConstraint), "AffectsPositionX", boneApplyVal, duration);
+                        SetConstant(clip, helperPath, typeof(VRCParentConstraint), "AffectsPositionY", boneApplyVal, duration);
+                        SetConstant(clip, helperPath, typeof(VRCParentConstraint), "AffectsPositionZ", boneApplyVal, duration);
+                        SetConstant(clip, helperPath, typeof(VRCParentConstraint), "AffectsRotationX", boneApplyVal, duration);
+                        SetConstant(clip, helperPath, typeof(VRCParentConstraint), "AffectsRotationY", boneApplyVal, duration);
+                        SetConstant(clip, helperPath, typeof(VRCParentConstraint), "AffectsRotationZ", boneApplyVal, duration);
+                    }
+                    else if (child.GetComponent<VRCRotationConstraint>() != null)
+                    {
+                        SetConstant(clip, helperPath, typeof(VRCRotationConstraint), "m_Enabled", 1f, duration);
+                        SetConstant(clip, helperPath, typeof(VRCRotationConstraint), "IsActive", boneActiveVal, duration);
+                        SetConstant(clip, helperPath, typeof(VRCRotationConstraint), "Locked", 1f, duration);
+                        SetConstant(clip, helperPath, typeof(VRCRotationConstraint), "RebakeOffsetsWhenUnfrozen", 0f, duration);
+                        SetConstant(clip, helperPath, typeof(VRCRotationConstraint), "GlobalWeight", boneApplyVal, duration);
+                        SetConstant(clip, helperPath, typeof(VRCRotationConstraint), "FreezeToWorld", boneFreezeFlagVal, duration);
+                        SetConstant(clip, helperPath, typeof(VRCRotationConstraint), "AffectsRotationX", boneApplyVal, duration);
+                        SetConstant(clip, helperPath, typeof(VRCRotationConstraint), "AffectsRotationY", boneApplyVal, duration);
+                        SetConstant(clip, helperPath, typeof(VRCRotationConstraint), "AffectsRotationZ", boneApplyVal, duration);
+                    }
+                }
+            }
+
+            AddConstraintEnableCurves(clip, constraintPath, duration);
+
+            return clip;
         }
 
         /// <summary>
@@ -826,15 +1583,15 @@ namespace com.hhotatea.avatar_pose_library.logic
         /// 値は制約を付けた時点の状態（有効）と同じなので、
         /// 再生結果は変わりません。書き込み先はアーマチュアです。
         /// </summary>
-        static void AddConstraintEnableCurves(AnimationClip clip, string constraintPath)
+        static void AddConstraintEnableCurves(AnimationClip clip, string constraintPath, float duration = 1f)
         {
             if (string.IsNullOrEmpty(constraintPath))
             {
                 return;
             }
 
-            SetConstant(clip, constraintPath, typeof(UnityEngine.Animations.RotationConstraint), "m_Enabled", 1f);
-            SetConstant(clip, constraintPath, typeof(UnityEngine.Animations.PositionConstraint), "m_Enabled", 1f);
+            SetConstant(clip, constraintPath, typeof(UnityEngine.Animations.RotationConstraint), "m_Enabled", 1f, duration);
+            SetConstant(clip, constraintPath, typeof(UnityEngine.Animations.PositionConstraint), "m_Enabled", 1f, duration);
         }
 
         /// <summary>
@@ -886,6 +1643,10 @@ namespace com.hhotatea.avatar_pose_library.logic
             driver.armaturePath = UnityEditor.AnimationUtility.CalculateTransformPath(armature, root);
             driver.sourcePath = UnityEditor.AnimationUtility.CalculateTransformPath(source, root);
             driver.offsetPath = UnityEditor.AnimationUtility.CalculateTransformPath(offset, root);
+            var freezeAnchor = root.Find(ConstVariables.AvatarFreezeAnchorName);
+            driver.freezeAnchorPath = freezeAnchor != null
+                ? UnityEditor.AnimationUtility.CalculateTransformPath(freezeAnchor, root)
+                : null;
             driver.rotationOffsetEuler = (Quaternion.Inverse(source.rotation) * armature.rotation).eulerAngles;
         }
 
@@ -921,9 +1682,9 @@ namespace com.hhotatea.avatar_pose_library.logic
         /// <summary>
         /// Transform 以外（制約コンポーネントなど）へ定数を書き込みます。
         /// </summary>
-        static void SetConstant(AnimationClip clip, string path, Type type, string property, float value)
+        static void SetConstant(AnimationClip clip, string path, Type type, string property, float value, float duration = 1f)
         {
-            clip.SetCurve(path, type, property, AnimationCurve.Constant(0f, 1f, value));
+            clip.SetCurve(path, type, property, AnimationCurve.Constant(0f, duration, value));
         }
 
         /// <summary>
@@ -991,6 +1752,16 @@ namespace com.hhotatea.avatar_pose_library.logic
                     RemoveDanglingConstraints(armature.gameObject);
                 }
             }
+
+            var freezeAnchor = avatarRoot.transform.Find(ConstVariables.AvatarFreezeAnchorName);
+            if (freezeAnchor != null)
+            {
+                DetachConstraints(avatarRoot, freezeAnchor, freezeAnchor);
+                DetachLegacyUnityConstraints(avatarRoot, freezeAnchor, freezeAnchor);
+                UnityEngine.Object.DestroyImmediate(freezeAnchor.gameObject);
+            }
+
+            FreezeLateJoinSyncBuilder.DestroyWorldSyncRig(avatarRoot.transform);
 
             UnityEngine.Object.DestroyImmediate(rig.gameObject);
         }

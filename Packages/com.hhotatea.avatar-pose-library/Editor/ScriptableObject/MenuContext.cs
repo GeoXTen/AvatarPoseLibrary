@@ -30,6 +30,7 @@ namespace com.hhotatea.avatar_pose_library.component
         public MenuItem bodyRotationY;
         public MenuItem bodyRotationZ;
         public MenuItem bodyRotationReset;
+        public MenuItem avatarFreeze;
 
         [Serializable]
         public class MenuItem

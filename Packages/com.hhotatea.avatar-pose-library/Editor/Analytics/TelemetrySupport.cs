@@ -36,6 +36,21 @@ namespace com.hhotatea.avatar_pose_library.editor
                 return latestVersion;
             }
 
+            try
+            {
+                var configuration = DynamicVariables.TelemetryConfiguration;
+                if (configuration == null || !configuration.CanSendLogs)
+                {
+                    latestVersion = currentVersion;
+                    return latestVersion;
+                }
+            }
+            catch
+            {
+                latestVersion = currentVersion;
+                return latestVersion;
+            }
+
             // The version request always records the editor session. Other
             // telemetry events still require explicit detailed consent.
             if (!isFetching)

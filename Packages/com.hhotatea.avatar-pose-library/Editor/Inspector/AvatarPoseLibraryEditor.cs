@@ -37,7 +37,7 @@ namespace com.hhotatea.avatar_pose_library.editor
                            _openAllLabel, _closeAllLabel, _poseListLabel, _openLabel, _closeLabel,
                            _thumbnailAutoLabel, _animationClipLabel, _trackingLabel, _isLoopLabel,
                            _motionSpeedLabel, _dropBoxLabel, _poseThumbnailLabel, _posePreviewLabel,
-                           _enableHeightLabel, _enableSpeedLabel, _enableMirrorLabel, _enableFxLabel, _enablePoseSpace, _enableUseCache, _enableVariationLabel, _enableBodyRotationLabel, _poseTransitionDurationLabel, _categoryVariationSliderLabel,
+                           _enableHeightLabel, _enableSpeedLabel, _enableMirrorLabel, _enableFxLabel, _enablePoseSpace, _enableUseCache, _enableVariationLabel, _enableBodyRotationLabel, _enableAvatarFreezeLabel, _enableFreezeLateJoinSyncLabel, _poseTransitionDurationLabel, _categoryVariationSliderLabel,
                            _createCategoryMenu, _cutCategoryMenu, _deleteCategoryMenu,
                            _createPoseMenu, _cutPoseMenu, _deletePoseMenu, _clearPosesMenu,
                            _copyCategoryMenu, _pasteCategoryMenu, _pasteNewCategoryMenu,
@@ -270,14 +270,14 @@ namespace com.hhotatea.avatar_pose_library.editor
         bool GetCategoryFoldout(PoseCategory category)
         {
             var key = GetParameter(category);
-            _foldout.TryAdd(key, true);
+            _foldout.TryAdd(key, false);
             return _foldout[key];
         }
 
         void SetCategoryFoldout(PoseCategory category, bool value)
         {
             var key = GetParameter(category);
-            _foldout.TryAdd(key, true);
+            _foldout.TryAdd(key, false);
             _foldout[key] = value;
         }
 
@@ -320,7 +320,7 @@ namespace com.hhotatea.avatar_pose_library.editor
                 }
                 var c = GetParameter(category);
                 activeKeys.Add(c);
-                _foldout.TryAdd(c, true);
+                _foldout.TryAdd(c, false);
             }
 
             foreach (var key in _thumbnails.Keys.ToList())
@@ -408,6 +408,16 @@ namespace com.hhotatea.avatar_pose_library.editor
             _enableUseCache = new(i.enableUseCache, i.enableUseCacheTooltip);
             _enableVariationLabel = new(i.enableVariationLabel, i.enableVariationTooltip);
             _enableBodyRotationLabel = new(i.enableBodyRotationLabel, i.enableBodyRotationTooltip);
+            _enableAvatarFreezeLabel = new(
+                string.IsNullOrEmpty(i.enableAvatarFreezeLabel) ? "Enable Avatar Freeze" : i.enableAvatarFreezeLabel,
+                string.IsNullOrEmpty(i.enableAvatarFreezeTooltip)
+                    ? "Adds an Avatar Freeze (Decoy Clone) toggle to Settings. Freezes your entire avatar solidly in world space without stretching while you walk freely across the map."
+                    : i.enableAvatarFreezeTooltip);
+            _enableFreezeLateJoinSyncLabel = new(
+                string.IsNullOrEmpty(i.enableFreezeLateJoinSyncLabel) ? "Freeze Late-Join Sync" : i.enableFreezeLateJoinSyncLabel,
+                string.IsNullOrEmpty(i.enableFreezeLateJoinSyncTooltip)
+                    ? "Syncs Avatar Freeze world position & facing direction to late-joining players (+12 synced bits, ±512m range, ~1cm precision, ~5-6s sync time)."
+                    : i.enableFreezeLateJoinSyncTooltip);
             _poseTransitionDurationLabel = new(
                 string.IsNullOrEmpty(i.poseTransitionDurationLabel) ? "Transition (s)" : i.poseTransitionDurationLabel,
                 string.IsNullOrEmpty(i.poseTransitionDurationTooltip)
@@ -532,6 +542,8 @@ namespace com.hhotatea.avatar_pose_library.editor
             bool fxAnim = Data.enableFxAnimator;
             bool variation = Data.enableVariationSlider;
             bool bodyRotation = Data.enableBodyRotationParam;
+            bool avatarFreeze = Data.enableAvatarFreeze;
+            bool freezeLateJoinSync = Data.enableFreezeLateJoinSync;
             float transitionDuration = Mathf.Max(0f, Data.poseTransitionDuration);
             bool presetApply = false;
 
@@ -553,7 +565,18 @@ namespace com.hhotatea.avatar_pose_library.editor
             using (new GUILayout.HorizontalScope())
             {
                 variation = EditorGUILayout.ToggleLeft(_enableVariationLabel, variation, GUILayout.MaxWidth(TextBoxWidth / 2));
+                avatarFreeze = EditorGUILayout.ToggleLeft(_enableAvatarFreezeLabel, avatarFreeze, GUILayout.MaxWidth(TextBoxWidth / 2));
+            }
+            using (new GUILayout.HorizontalScope())
+            {
                 presetApply = PresetMenu(GUILayout.MaxWidth(TextBoxWidth / 2));
+                using (new EditorGUI.DisabledScope(!avatarFreeze))
+                {
+                    freezeLateJoinSync = EditorGUILayout.ToggleLeft(
+                        _enableFreezeLateJoinSyncLabel,
+                        freezeLateJoinSync,
+                        GUILayout.MaxWidth(TextBoxWidth / 2));
+                }
             }
             using (new GUILayout.HorizontalScope())
             {
@@ -592,6 +615,8 @@ namespace com.hhotatea.avatar_pose_library.editor
                 fxAnim = Data.enableFxAnimator;
                 variation = Data.enableVariationSlider;
                 bodyRotation = Data.enableBodyRotationParam;
+                avatarFreeze = Data.enableAvatarFreeze;
+                freezeLateJoinSync = Data.enableFreezeLateJoinSync;
             }
 
             if (height == Data.enableHeightParam &&
@@ -605,6 +630,8 @@ namespace com.hhotatea.avatar_pose_library.editor
                 fxAnim == Data.enableFxAnimator &&
                 variation == Data.enableVariationSlider &&
                 bodyRotation == Data.enableBodyRotationParam &&
+                avatarFreeze == Data.enableAvatarFreeze &&
+                freezeLateJoinSync == Data.enableFreezeLateJoinSync &&
                 Mathf.Approximately(transitionDuration, Data.poseTransitionDuration) &&
                 !presetApply) return;
             bool variationToggled = variation != Data.enableVariationSlider;
@@ -624,6 +651,8 @@ namespace com.hhotatea.avatar_pose_library.editor
                     so.FindProperty("data.enableFxAnimator").boolValue = fxAnim;
                     so.FindProperty("data.enableVariationSlider").boolValue = variation;
                     so.FindProperty("data.enableBodyRotationParam").boolValue = bodyRotation;
+                    so.FindProperty("data.enableAvatarFreeze").boolValue = avatarFreeze;
+                    so.FindProperty("data.enableFreezeLateJoinSync").boolValue = freezeLateJoinSync;
                     so.FindProperty("data.poseTransitionDuration").floatValue = transitionDuration;
                     so.ApplyModifiedProperties();
                 }
@@ -674,6 +703,8 @@ namespace com.hhotatea.avatar_pose_library.editor
                 FindData("enableFxAnimator").boolValue = comp.data.enableFxAnimator;
                 FindData("enableVariationSlider").boolValue = comp.data.enableVariationSlider;
                 FindData("enableBodyRotationParam").boolValue = comp.data.enableBodyRotationParam;
+                FindData("enableAvatarFreeze").boolValue = comp.data.enableAvatarFreeze;
+                FindData("enableFreezeLateJoinSync").boolValue = comp.data.enableFreezeLateJoinSync;
                 FindData("poseTransitionDuration").floatValue = comp.data.poseTransitionDuration;
             });
         }

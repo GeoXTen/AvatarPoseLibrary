@@ -127,6 +127,95 @@ namespace com.hhotatea.avatar_pose_library.logic
                     true);
             }
 
+            if (library.UseAvatarFreeze)
+            {
+                // ワールド固定（Avatar Freeze / Decoy Clone）は他プレイヤーにも同じ位置で静止させるため
+                // 同期 Bool（1 bit）とし、ワールド移動時に固まったままにならないよう saved = false にします。
+                AddParameter(
+                    parameters,
+                    Name(ConstVariables.AvatarFreezeParamPrefix, library.Guid),
+                    ParameterSyncType.Bool,
+                    false,
+                    0f,
+                    false);
+
+                if (library.UseFreezeLateJoinSync)
+                {
+                    // Late-Joiner World-Origin Sync: 12 synced bits total (1 Int [8] + 4 Bools [4]), unsaved.
+                    AddParameter(
+                        parameters,
+                        Name(ConstVariables.AvatarFreezeWSValParamPrefix, library.Guid),
+                        ParameterSyncType.Int,
+                        false,
+                        0f,
+                        false);
+                    AddParameter(
+                        parameters,
+                        Name(ConstVariables.AvatarFreezeWSCh0ParamPrefix, library.Guid),
+                        ParameterSyncType.Bool,
+                        false,
+                        0f,
+                        false);
+                    AddParameter(
+                        parameters,
+                        Name(ConstVariables.AvatarFreezeWSCh1ParamPrefix, library.Guid),
+                        ParameterSyncType.Bool,
+                        false,
+                        0f,
+                        false);
+                    AddParameter(
+                        parameters,
+                        Name(ConstVariables.AvatarFreezeWSCh2ParamPrefix, library.Guid),
+                        ParameterSyncType.Bool,
+                        false,
+                        0f,
+                        false);
+                    AddParameter(
+                        parameters,
+                        Name(ConstVariables.AvatarFreezeWSValidParamPrefix, library.Guid),
+                        ParameterSyncType.Bool,
+                        false,
+                        0f,
+                        false);
+
+                    // Local-only helper parameters (0 synced bits):
+                    // Contact proximity readouts (shared per avatar), decoded coarse/fine/yaw floats,
+                    // TX cache ints, RX channel receipt flags, and role classifier flags.
+                    AddParameter(parameters, ConstVariables.AvatarFreezeWSProxXParam, ParameterSyncType.Float, true, 0f, false);
+                    AddParameter(parameters, ConstVariables.AvatarFreezeWSProxYParam, ParameterSyncType.Float, true, 0f, false);
+                    AddParameter(parameters, ConstVariables.AvatarFreezeWSProxZParam, ParameterSyncType.Float, true, 0f, false);
+
+                    AddParameter(parameters, FreezeLateJoinSyncBuilder.AlwaysOneParam(library.Guid), ParameterSyncType.Float, true, 1f, false);
+                    AddParameter(parameters, FreezeLateJoinSyncBuilder.SawUnfrozenParam(library.Guid), ParameterSyncType.Bool, true, 0f, false);
+                    AddParameter(parameters, FreezeLateJoinSyncBuilder.ReadyParam(library.Guid), ParameterSyncType.Bool, true, 0f, false);
+
+                    for (var ch = 0; ch < FreezeLateJoinSyncBuilder.ChannelCount; ch++)
+                    {
+                        AddParameter(
+                            parameters,
+                            FreezeLateJoinSyncBuilder.DecodedFloatParam(library.Guid, ch),
+                            ParameterSyncType.Float,
+                            true,
+                            FreezeLateJoinSyncBuilder.DecodedFloatDefault(ch),
+                            false);
+                        AddParameter(
+                            parameters,
+                            FreezeLateJoinSyncBuilder.CacheIntParam(library.Guid, ch),
+                            ParameterSyncType.Int,
+                            true,
+                            0f,
+                            false);
+                        AddParameter(
+                            parameters,
+                            FreezeLateJoinSyncBuilder.GotBoolParam(library.Guid, ch),
+                            ParameterSyncType.Bool,
+                            true,
+                            0f,
+                            false);
+                    }
+                }
+            }
+
             if (library.enablePoseSpace)
             {
                 AddParameter(

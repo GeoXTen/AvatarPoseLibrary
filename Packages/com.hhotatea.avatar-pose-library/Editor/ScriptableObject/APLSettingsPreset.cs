@@ -19,6 +19,8 @@ namespace com.hhotatea.avatar_pose_library.component
         public bool fxAnimator = true;
         public bool variationSlider = false;
         public bool bodyRotationParam = false;
+        public bool avatarFreeze = false;
+        public bool freezeLateJoinSync = false;
 
         public bool Is(AvatarPoseData data)
         {
@@ -32,6 +34,8 @@ namespace com.hhotatea.avatar_pose_library.component
             if (data.enableFxAnimator != fxAnimator) return false;
             if (data.enableVariationSlider != variationSlider) return false;
             if (data.enableBodyRotationParam != bodyRotationParam) return false;
+            if (data.enableAvatarFreeze != avatarFreeze) return false;
+            if (data.enableFreezeLateJoinSync != freezeLateJoinSync) return false;
             return true;
         }
 
@@ -47,6 +51,8 @@ namespace com.hhotatea.avatar_pose_library.component
             data.enableFxAnimator = fxAnimator;
             data.enableVariationSlider = variationSlider;
             data.enableBodyRotationParam = bodyRotationParam;
+            data.enableAvatarFreeze = avatarFreeze;
+            data.enableFreezeLateJoinSync = freezeLateJoinSync;
         }
     }
 }

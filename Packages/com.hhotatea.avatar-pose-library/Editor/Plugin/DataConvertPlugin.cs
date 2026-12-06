@@ -41,9 +41,20 @@ namespace com.hhotatea.avatar_pose_library.editor
                         var combinedData = AvatarPoseData.Combine(
                             settings.Select(e => e.data)
                             .ToArray());
+                        var anyWantsFreeze = combinedData.Any(item => item.UseAvatarFreeze);
+                        var anyWantsFreezeLateJoinSync = combinedData.Any(item => item.UseFreezeLateJoinSync);
+                        var physBoneFreezeState = ctx.GetState<FreezePhysBoneBuildState>();
 
                         foreach (var d in combinedData)
                         {
+                            if (d.UseAvatarFreeze)
+                            {
+                                physBoneFreezeState.Entries.Add(new FreezePhysBoneBuildState.Entry
+                                {
+                                    Guid = d.Guid,
+                                    UseLateJoinSync = d.UseFreezeLateJoinSync,
+                                });
+                            }
                             var go = new GameObject(d.Guid);
                             var root = FindRootComponent(settings, d);
                             go.transform.SetParent(root?.transform ?? ctx.AvatarRootObject.transform);
@@ -56,19 +67,24 @@ namespace com.hhotatea.avatar_pose_library.editor
                             // AnimationClipSettings.level (root motion), which VRChat hides from the owner
                             // but shows to remote players -> the avatar appears to float/sink for others.
                             var wantsRigHeight = BodyRotationRigBuilder.UsesRigHeight(d);
-                            if (d.UseBodyRotationParam || wantsRigHeight)
+                            var wantsFreeze = d.UseAvatarFreeze;
+                            if (d.UseBodyRotationParam || wantsRigHeight || wantsFreeze)
                             {
-                                // 体全体の回転はポーズへ焼き込まず、アーマチュアの親に
-                                // 挟んだ Transform を Animator で回して合成します。
-                                // ポーズ数に依存せず、クリップは 3 軸 * Steps 本で済みます。
-                                var rig = BodyRotationRigBuilder.EnsureRig(ctx.AvatarRootObject);
+                                // 体全体の回転・高さ・ワールド固定（Avatar Freeze）を共通の制約リグで処理します。
+                                var rig = BodyRotationRigBuilder.EnsureRig(
+                                    ctx.AvatarRootObject,
+                                    anyWantsFreeze,
+                                    anyWantsFreezeLateJoinSync);
                                 // リグ側で高さを扱えるのは、ポーズ選択を検出できる
                                 // FX アニメーターがあるときだけです。
                                 rigHeight = rig != null && wantsRigHeight;
                                 // Unity の Play モードは VRChat の制約を評価しないため、
                                 // プレビュー中だけ制約と同じ計算を毎フレーム適用します。
                                 // アップロードビルドでは追加されません。
-                                if (d.UseBodyRotationParam || rigHeight) BodyRotationRigBuilder.AttachPreviewDriver(ctx.AvatarRootObject);
+                                if (d.UseBodyRotationParam || rigHeight || wantsFreeze)
+                                {
+                                    BodyRotationRigBuilder.AttachPreviewDriver(ctx.AvatarRootObject);
+                                }
                             }
 
                             var assets = GetAssetCache(d, d.enableUseCache, rigHeight);
@@ -90,6 +106,27 @@ namespace com.hhotatea.avatar_pose_library.editor
                             "data_convert");
                         throw;
                     }
+                });
+
+            InPhase(BuildPhase.Optimizing)
+                .BeforePlugin("com.anatawa12.avatar-optimizer")
+                .Run("AvatarPose: Anchor Freeze Mesh Bounds...", ctx =>
+                {
+                    if (ctx.AvatarRootObject != null &&
+                        ctx.AvatarRootObject.transform.Find(ConstVariables.AvatarFreezeAnchorName) != null)
+                    {
+                        BodyRotationRigBuilder.EnsureSkinnedMeshAnchors(ctx.AvatarRootObject);
+                    }
+                });
+
+            InPhase(BuildPhase.Optimizing)
+                .AfterPlugin("com.anatawa12.avatar-optimizer")
+                .Run("AvatarPose: Freeze PhysBones...", ctx =>
+                {
+                    FreezePhysBoneBuilder.ApplyPostOptimize(
+                        ctx.AvatarRootObject,
+                        ctx.GetState<FreezePhysBoneBuildState>(),
+                        ctx.AssetSaver != null ? (Action<UnityEngine.Object>)ctx.AssetSaver.SaveAsset : null);
                 });
         }
 
@@ -183,7 +220,7 @@ namespace com.hhotatea.avatar_pose_library.editor
                 matchAvatarWriteDefaults);
 
             // リグを作れなかった場合（アーマチュア未検出など）はレイヤーも足しません。
-            if ((data.UseBodyRotationParam || BodyRotationRigBuilder.UsesRigHeight(data)) &&
+            if ((data.UseBodyRotationParam || BodyRotationRigBuilder.UsesRigHeight(data) || data.UseAvatarFreeze) &&
                 root.transform.Find(ConstVariables.BodyRotationRigRootName) != null)
             {
                 // 体全体の回転。ポーズへ焼き込まず、アーマチュアの親に挟んだ

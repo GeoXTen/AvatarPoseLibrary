@@ -2,7 +2,7 @@
 
 **AvatarPoseLibrary (APL)** は、Unity 上で VRChat 向けのアバター用ポーズを管理・適用するためのツールです。アバターのポーズを効率的に制御し、VRChat アバターの制作やカスタマイズを支援します。
 
-> **Original Author:** このパッケージは [HhotateA / ほたてねこまじん](https://github.com/HhotateA/AvatarPoseLibrary) 氏が開発した **AvatarPoseLibrary** をベースにしたフォーク（GeoXTen Mod / `v1.2.20261130`）です。オリジナルの開発支援は [BOOTH Donation](https://hhotatea.booth.pm/items/6902222) をご利用ください。
+> **Original Author:** このパッケージは [HhotateA / ほたてねこまじん](https://github.com/HhotateA/AvatarPoseLibrary) 氏が開発した **AvatarPoseLibrary** をベースにしたフォーク（GeoXTen Mod / `v1.2.20261206`）です。オリジナルの開発支援は [BOOTH Donation](https://hhotatea.booth.pm/items/6902222) をご利用ください。
 
 ---
 
@@ -19,9 +19,9 @@
 #### 手順
 1. [VPM ページ](https://geoxten.github.io/AvatarPoseLibrary/) を開いて **Add to VCC / ALCOM** をクリックする（または VCC / ALCOM の `Settings > Packages > Add Repository` に `https://geoxten.github.io/AvatarPoseLibrary/index.json` を追加）
 2. `Selected Repos` で **Avatar Pose Library (GeoXTen Mod)** が有効になっていることを確認する
-3. 対象のアバタープロジェクトを開き、**AvatarPoseLibrary (GeoXTen Mod) (`1.2.20261130`)** を追加・更新する
+3. 対象のアバタープロジェクトを開き、**AvatarPoseLibrary (GeoXTen Mod) (`1.2.20261206`)** を追加・更新する
 
-> **パッケージ ID・バージョンについて:** パッケージ ID は上流と同一（`com.hhotatea.avatar-pose-library`）、表示名は **`AvatarPoseLibrary (GeoXTen Mod)`**、バージョンは日付形式の安定版 **`1.2.20261130`** として配布されます。既存シーン・プレハブを維持したまま上流 `1.2.44` からスムーズに更新できます。
+> **パッケージ ID・バージョンについて:** パッケージ ID は上流と同一（`com.hhotatea.avatar-pose-library`）、表示名は **`AvatarPoseLibrary (GeoXTen Mod)`**、バージョンは日付形式の安定版 **`1.2.20261206`** として配布されます。既存シーン・プレハブを維持したまま上流 `1.2.44` や旧版からスムーズに更新できます。
 
 ### 2. VPM CLI 経由での導入
 
@@ -44,22 +44,31 @@ vpm add repo https://geoxten.github.io/AvatarPoseLibrary/index.json
 
 ---
 
-## 🛠️ GeoXTen Mod での追加・改善点 (`v1.2.45`)
+## 🛠️ GeoXTen Mod での追加・改善点 (`v1.2.20261206`)
 
 上流の `1.2.44` に対して、以下の機能追加・修正を行っています。
 
+- **Avatar Freeze / Decoy Clone（アバター固定）**
+  - Expression Menu の **Settings** に **`Avatar Freeze`** トグル（カスタムアイコン `avatarFreeze.png`、5言語対応、`1 bit` 同期 Bool、Inspector の **Enable Avatar Freeze** でオン／オフ可能）を追加。
+  - ネイティブ `VRCConstraint`（最大52ボーン `FreezeToWorld` スナップショット＋両手30指）と 5 ステート制御により、立ち・しゃがみ・伏せ・指ポーズ・VR／FBT の生ポーズを 1:1 固定したまま透明状態で自由に移動できます。
+  - **PhysBone 完全固定（ポスト AAO・追加 0 bit）:** 固定中は全 `VRCPhysBone`（髪・服・スカート・耳・尻尾等）を空中の揺れポーズのまま静止させ、解除時に元の設定へ自動復帰します。
+  - **途中参加プレイヤー座標同期（任意・`Freeze Late-Join Sync`、+12 synced bits）:** すでに固定中のインスタンスへ後から参加したプレイヤーにも固定座標と向きを自動同期します。
+  - **固定中のポーズ切替＆ラジアル 0% 復帰:** 固定したまま APL ポーズを切り替えられ、ラジアル `0%`（または解除）で最初に固定した瞬間のポーズへ正確に復帰します。
+- **Rotation アイコン刷新（`Rotation` / `Tilt X` / `Tilt Y` / `Tilt Z`）**
+  - 4種類の回転アイコンすべてを APL 統一の太線スタイル（`2048x2048`）へ刷新。
 - **ちらつきのないスムーズなポーズ遷移 (Zero-Flick Pose Transitions)**
   - `poseTransitionDuration`（既定 `0.35s`）を Inspector から調整可能。
   - `AnimPoseMotion` と `AnimPoseFx` で `AnyState -> Pose` の直接クロスフェードを構築し、`AnimPoseParam` をゼロドロップ経路（`Pose -> Default -> Reserve`）に変更することでポーズ切り替え時の瞬間的な戻りを解消。
 - **カテゴリごとの Variation Slider 設定 (Per-Category Variation Slider)**
-  - `PoseCategory.useVariationSlider` を追加し、カテゴリ単位でサブフォルダ内を **Radial Slider (✔)** または **Toggle ボタン一覧 (X)** から選択可能。
-  - カテゴリ別の Float / Int はすべて `localOnly = true` とし、単一の同期パラメーター `AnimPoseFlag` に統合しているため **追加の同期パラメーター消費は 0 bit**。
+  - `PoseCategory.useVariationSlider` を追加し、カテゴリ単位でサブフォルダ内を **Radial Slider (✔)** または **Toggle ボタン一覧 (X)** から選択可能（追加同期パラメーター **0 bit**）。
 - **体の回転リグ (Body Rotation Rig — Pose Hips Pivot)**
-  - ポーズ適用時のみ有効な X / Y / Z 傾きラジアルパペットと `Reset Rotation` を追加。各ポーズの Hips 位置を基準としたコンストレイント駆動リグにより、クリップを編集せず傾斜面へ合わせられます。
+  - ポーズ適用時のみ有効な X / Y / Z 傾きラジアルパペットと `Reset Rotation` を追加。
 - **コンストレイント駆動の身長・高さ調整リグ (Constraint Height Rig)**
   - VRChat の Humanoid Locomotion 環境でポーズの高さ調整が安定動作するよう修正。
-- **Inspector の折りたたみ状態を維持 (Inspector Foldout Persistence)**
-  - ポーズやカテゴリの追加・削除・並び替え時に、全カテゴリが一斉に展開されてしまう不具合および `_poseLists` 境界外挿入エラーを修正。
+- **Inspector の折りたたみ状態を維持＆既定折りたたみ (Inspector Foldout Persistence)**
+  - コンポーネント選択時は全カテゴリを折りたたんだ状態で開始し、追加・削除・並び替え時も折りたたみ状態を保持。
+- **上流テレメトリ・バージョン確認の無効化**
+  - 新規プロジェクト導入時の `Version check failed: Request timeout` 警告や同意ダイアログを抑止。
 
 ---
 

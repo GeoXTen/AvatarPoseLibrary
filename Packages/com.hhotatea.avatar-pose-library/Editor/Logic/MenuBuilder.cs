@@ -27,6 +27,7 @@ namespace com.hhotatea.avatar_pose_library.logic
                 poseLibrary.enableMirrorParam ||
                 poseLibrary.enablePoseSpace ||
                 poseLibrary.UseBodyRotationParam ||
+                poseLibrary.UseAvatarFreeze ||
                 poseLibrary.enableTrackingParam)
             {
                 // 設定メニュー
@@ -198,6 +199,23 @@ namespace com.hhotatea.avatar_pose_library.logic
                     DynamicVariables.Settings.Menu.mirror.title,
                     DynamicVariables.Settings.Menu.mirror.thumbnail,
                     $"{ConstVariables.MirrorParamPrefix}_{poseLibrary.Guid}"
+                );
+            }
+
+            if (poseLibrary.UseAvatarFreeze)
+            {
+                var freezeMenu = DynamicVariables.Settings.Menu.avatarFreeze;
+                string freezeTitle = freezeMenu != null && !string.IsNullOrWhiteSpace(freezeMenu.title)
+                    ? freezeMenu.title
+                    : "Avatar Freeze";
+                Texture2D freezeIcon = freezeMenu != null && freezeMenu.thumbnail != null
+                    ? freezeMenu.thumbnail
+                    : Resources.Load<Texture2D>("avatarFreeze");
+                CreateToggleMenu(
+                    parent,
+                    freezeTitle,
+                    freezeIcon,
+                    $"{ConstVariables.AvatarFreezeParamPrefix}_{poseLibrary.Guid}"
                 );
             }
 

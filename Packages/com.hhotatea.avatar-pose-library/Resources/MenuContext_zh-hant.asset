@@ -78,3 +78,6 @@ MonoBehaviour:
   bodyRotationReset:
     title: "\u91CD\u8A2D\u65CB\u8F49"
     thumbnail: {fileID: 2800000, guid: 59c1fcfb45762f449a016814ce5532f4, type: 3}
+  avatarFreeze:
+    title: "\u89D2\u8272\u5B9A\u8EAB"
+    thumbnail: {fileID: 2800000, guid: 7b4f9c2e8a154d38b6c2e4a9f0d8315a, type: 3}

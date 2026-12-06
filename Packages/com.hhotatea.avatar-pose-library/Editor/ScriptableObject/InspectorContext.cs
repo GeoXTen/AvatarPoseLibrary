@@ -60,6 +60,10 @@ namespace com.hhotatea.avatar_pose_library.component
         [Multiline] public string categoryVariationSliderTooltip = "Checked: show a Radial Slider inside this category's subfolder. Unchecked: show normal Toggle buttons inside this category's subfolder.";
         public string enableBodyRotationLabel = "Enable Body Rotation";
         [Multiline] public string enableBodyRotationTooltip = "ポーズの回転補正をVRChatメニューのラジアルで調整できるようにする。ポーズごとの設定角度が基準値になり、X/Z は左端、Y は中央が無補正。";
+        public string enableAvatarFreezeLabel = "Enable Avatar Freeze";
+        [Multiline] public string enableAvatarFreezeTooltip = "Adds an Avatar Freeze (Decoy Clone) toggle to Settings. Freezes your entire avatar solidly in world space without stretching while you walk freely across the map.";
+        public string enableFreezeLateJoinSyncLabel = "Freeze Late-Join Sync";
+        [Multiline] public string enableFreezeLateJoinSyncTooltip = "Syncs Avatar Freeze world position & facing direction to late-joining players (+12 synced bits, ±512m range, ~1cm precision, ~5-6s sync time).";
         public string poseTransitionDurationLabel = "Transition (s)";
         [Multiline] public string poseTransitionDurationTooltip = "Duration in seconds to blend smoothly when entering, switching, or exiting poses. Set to 0 for instant switching.";
 

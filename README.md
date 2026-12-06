@@ -2,7 +2,7 @@
 
 **AvatarPoseLibrary (APL)** は、Unity 上で VRChat 向けのアバター用ポーズを管理・適用するためのツールです。アバターのポーズを効率的に制御し、VRChat アバターの制作やカスタマイズを支援します。
 
-> **Original Author:** このリポジトリは [HhotateA / ほたてねこまじん](https://github.com/HhotateA/AvatarPoseLibrary) 氏が開発した **AvatarPoseLibrary** をベースにしたフォーク（GeoXTen Mod / `v1.2.20261130`）です。オリジナルの開発支援は [BOOTH Donation](https://hhotatea.booth.pm/items/6902222) をご利用ください。
+> **Original Author:** このリポジトリは [HhotateA / ほたてねこまじん](https://github.com/HhotateA/AvatarPoseLibrary) 氏が開発した **AvatarPoseLibrary** をベースにしたフォーク（GeoXTen Mod / `v1.2.20261206`）です。オリジナルの開発支援は [BOOTH Donation](https://hhotatea.booth.pm/items/6902222) をご利用ください。
 
 ---
 
@@ -19,9 +19,9 @@
 #### 手順
 1. [VPM ページ](https://geoxten.github.io/AvatarPoseLibrary/) を開いて **Add to VCC / ALCOM** をクリックする（または VCC / ALCOM の `Settings > Packages > Add Repository` に `https://geoxten.github.io/AvatarPoseLibrary/index.json` を追加）
 2. `Selected Repos` で **Avatar Pose Library (GeoXTen Mod)** が有効になっていることを確認する
-3. 対象のアバタープロジェクトを開き、**AvatarPoseLibrary (GeoXTen Mod) (`1.2.20261130`)** を追加・更新する
+3. 対象のアバタープロジェクトを開き、**AvatarPoseLibrary (GeoXTen Mod) (`1.2.20261206`)** を追加・更新する
 
-> **パッケージ ID・バージョンについて:** パッケージ ID は上流と同一（`com.hhotatea.avatar-pose-library`）、表示名は **`AvatarPoseLibrary (GeoXTen Mod)`**、バージョンは日付形式の安定版 **`1.2.20261130`** として配布されます。既存シーン・プレハブを維持したまま上流 `1.2.44` からスムーズに更新できます。
+> **パッケージ ID・バージョンについて:** パッケージ ID は上流と同一（`com.hhotatea.avatar-pose-library`）、表示名は **`AvatarPoseLibrary (GeoXTen Mod)`**、バージョンは日付形式の安定版 **`1.2.20261206`** として配布されます。既存シーン・プレハブを維持したまま上流 `1.2.44` や旧版からスムーズに更新できます。
 
 ### 2. VPM CLI 経由での導入
 
@@ -44,10 +44,19 @@ vpm add repo https://geoxten.github.io/AvatarPoseLibrary/index.json
 
 ---
 
-## 🛠️ GeoXTen Mod での追加・改善点 (`v1.2.45`)
+## 🛠️ GeoXTen Mod での追加・改善点 (`v1.2.20261206`)
 
 上流の `1.2.44` に対して、以下の機能追加・修正を行っています。
 
+- **Avatar Freeze / Decoy Clone（アバター固定）**
+  - Expression Menu の **Settings** に **`Avatar Freeze`** トグル（カスタムアイコン `avatarFreeze.png`、5言語対応、`1 bit` 同期 Bool、Inspector の **Enable Avatar Freeze** でオン／オフ可能）を追加。
+  - ネイティブ `VRCConstraint`（`AnimPoseFreezeAnchor` ＋ 全身主要ボーン＋両手30指ボーンの最大52ボーン `FreezeToWorld` スナップショット）と 5 ステート制御（`CaptureFreeze` / `Frozen` / `FrozenPosePlay` / `ResetCache`）により、**立ち・しゃがみ（Crouch）・伏せ（Prone）・指ポーズ・VR／FBT の生ポーズをそのまま 1:1 で完全固定したまま、プレイヤー自身は透明状態でマップ内を制限なく自由に移動**できます（PC / Quest・複数地点での再固定・Crouch／Prone 視点同期・体の回転・高さ・APL ポーズ対応）。
+  - **PhysBone 完全固定（ポスト AAO・追加 0 bit）:** 固定中は Modular Avatar／AAO 最適化後の全 `VRCPhysBone`（髪・スカート・服・耳・尻尾・揺れ物）を `resetWhenDisabled = false` で安全に停止し、**T ポーズへ戻さず空中の揺れポーズそのまま 1:1 静止**（重力・風・コライダー干渉・他プレイヤーのグラブ無効、既存 FX 衣装トグルおよび同一 GameObject 内複数 PhysBone にも対応）。解除時は元の設定へ自動復帰します。
+  - **途中参加プレイヤー座標同期（任意・`Freeze Late-Join Sync`、+12 synced bits）:** Inspector の **Freeze Late-Join Sync** を有効にすると、すでに固定中のワールドへ途中参加（Late Join）してきたプレイヤーにも、`±512m` 範囲・約 `1cm` / `<0.25°` 精度で固定地点と向きを自動同期します（同期完了後は Contact を自動停止して CPU 負荷ゼロ）。
+  - **固定中のポーズ切替＆ラジアル 0% で初期ポーズ復帰:** 固定したまま離れた場所から APL ポーズ・バリエーションラジアル・ミラー・速度を自由に切り替えられ、ラジアルを `0%` に戻す（またはポーズ解除する）と最初に固定した瞬間のポーズへ正確に復帰します。
+  - Modular Avatar 統合衣装を含む全 `SkinnedMeshRenderer` のバウンズ／`probeAnchor`／`AlwaysAnimate` 保護により、遠距離やカメラ外へ移動してもカリング・暗転や解除遅延が発生しません。
+- **Rotation アイコン刷新（`Rotation` / `Tilt X` / `Tilt Y` / `Tilt Z`）**
+  - 4種類の回転アイコンすべてを APL 統一の太線スタイル（`2048x2048`、`#FFFFFF`＋`#4F4C4C` 輪郭、立体 3D 軌道アーク、右上の大きな `X`/`Y`/`Z`）に刷新しました。
 - **ちらつきのないスムーズなポーズ遷移 (Zero-Flick Pose Transitions)**
   - `poseTransitionDuration`（既定 `0.35s`）を Inspector から調整可能。
   - `AnimPoseMotion` と `AnimPoseFx` で `AnyState -> Pose` の直接クロスフェードを構築し、`AnimPoseParam` をゼロドロップ経路（`Pose -> Default -> Reserve`）に変更することでポーズ切り替え時の瞬間的な戻りを解消。
@@ -58,8 +67,10 @@ vpm add repo https://geoxten.github.io/AvatarPoseLibrary/index.json
   - ポーズ適用時のみ有効な X / Y / Z 傾きラジアルパペットと `Reset Rotation` を追加。各ポーズの Hips 位置を基準としたコンストレイント駆動リグにより、クリップを編集せず傾斜面へ合わせられます。
 - **コンストレイント駆動の身長・高さ調整リグ (Constraint Height Rig)**
   - VRChat の Humanoid Locomotion 環境でポーズの高さ調整が安定動作するよう修正。
-- **Inspector の折りたたみ状態を維持 (Inspector Foldout Persistence)**
-  - ポーズやカテゴリの追加・削除・並び替え時に、全カテゴリが一斉に展開されてしまう不具合および `_poseLists` 境界外挿入エラーを修正。
+- **Inspector の折りたたみ状態を維持＆既定折りたたみ (Inspector Foldout Persistence)**
+  - コンポーネント選択時は全カテゴリの `Pose List` を折りたたんだ状態から開始し、ポーズやカテゴリの追加・削除・並び替え時に展開状態がリセットされないよう修正。
+- **上流テレメトリ・バージョン確認の無効化**
+  - `Resources/TelemetryConfiguration.asset` および C# 側で上流 Google Apps Script への自動バージョン確認・テレメトリ送信を無効化し、新規プロジェクト導入時の `Version check failed: Request timeout` 警告や同意ダイアログを抑止しました。
 
 ---
 

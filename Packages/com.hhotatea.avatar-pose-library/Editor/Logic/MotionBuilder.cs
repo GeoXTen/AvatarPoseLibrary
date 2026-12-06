@@ -503,6 +503,155 @@ namespace com.hhotatea.avatar_pose_library.logic
             }
         }
 
+        const string VrcProxyStandStillPath =
+            "Packages/com.vrchat.avatars/Samples/AV3 Demo Assets/Animation/ProxyAnim/proxy_stand_still.anim";
+
+        /// <summary>
+        /// ポーズ未選択のまま Avatar Freeze を有効にしたときに、歩行アニメーションが
+        /// 再生されないよう全身を自然な立ち姿勢で静止保持する Humanoid クリップを生成します。
+        /// RootT.y を 0 にすると腰が床面（Y=0）まで沈み込むため、VRChat SDK 公式の
+        /// proxy_stand_still の接地高さ（正規化 RootT.y ≒ 0.9464）をベースにします。
+        /// </summary>
+        public static AnimationClip BuildStandingFreezeClip()
+        {
+            var clip = new AnimationClip
+            {
+                name = "AnimPoseFreeze_StandingHold",
+                frameRate = 60f,
+                legacy = false,
+                wrapMode = WrapMode.Loop,
+            };
+
+            var proxyStand = FindVrcProxyStandStillClip();
+            var writtenProps = new HashSet<string>(StringComparer.Ordinal);
+
+            if (proxyStand != null)
+            {
+                // proxy_stand_still の設定（level=-0.02 を含む）とカーブをそのまま引き継ぐことで、
+                // Play Mode / VRChat の通常立ち待機（proxy_stand_still）との高さ・姿勢差を 0.00mm にする。
+                var settings = AnimationUtility.GetAnimationClipSettings(proxyStand);
+                settings.loopTime = true;
+                settings.loopBlend = true;
+                settings.loopBlendOrientation = true;
+                settings.loopBlendPositionY = true;
+                settings.loopBlendPositionXZ = true;
+                settings.keepOriginalOrientation = true;
+                settings.keepOriginalPositionY = true;
+                settings.keepOriginalPositionXZ = true;
+                AnimationUtility.SetAnimationClipSettings(clip, settings);
+
+                foreach (var binding in AnimationUtility.GetCurveBindings(proxyStand))
+                {
+                    if (binding.type != typeof(Animator) || !string.IsNullOrEmpty(binding.path))
+                    {
+                        continue;
+                    }
+                    var srcCurve = AnimationUtility.GetEditorCurve(proxyStand, binding);
+                    if (srcCurve == null || srcCurve.keys == null || srcCurve.keys.Length == 0)
+                    {
+                        continue;
+                    }
+                    SetAnimatorConst(clip, binding.propertyName, srcCurve.keys[0].value);
+                    writtenProps.Add(binding.propertyName);
+                }
+            }
+            else
+            {
+                var settings = AnimationUtility.GetAnimationClipSettings(clip);
+                settings.loopTime = true;
+                settings.loopBlend = true;
+                settings.loopBlendOrientation = true;
+                settings.loopBlendPositionY = true;
+                settings.loopBlendPositionXZ = true;
+                settings.keepOriginalOrientation = true;
+                settings.keepOriginalPositionY = true;
+                settings.keepOriginalPositionXZ = true;
+                settings.heightFromFeet = false;
+                settings.level = -0.02f;
+                AnimationUtility.SetAnimationClipSettings(clip, settings);
+
+                // proxy_stand_still 不在時のフォールバック（VRChat 標準の RootT.y=0.9464, level=-0.02 と同等）
+                SetAnimatorConst(clip, "RootT.x", 0f);
+                SetAnimatorConst(clip, "RootT.y", 0.9464f);
+                SetAnimatorConst(clip, "RootT.z", 0f);
+                SetAnimatorConst(clip, "RootQ.x", 0f);
+                SetAnimatorConst(clip, "RootQ.y", 0f);
+                SetAnimatorConst(clip, "RootQ.z", 0f);
+                SetAnimatorConst(clip, "RootQ.w", 1f);
+                writtenProps.Add("RootT.x");
+                writtenProps.Add("RootT.y");
+                writtenProps.Add("RootT.z");
+                writtenProps.Add("RootQ.x");
+                writtenProps.Add("RootQ.y");
+                writtenProps.Add("RootQ.z");
+                writtenProps.Add("RootQ.w");
+            }
+
+            // proxy_stand_still に含まれない指マッスル等（またはフォールバック時の全身）を補完し、
+            // 歩行・ジェスチャーによる動きを完全に遮断する
+            var fallbackOverrides = new Dictionary<string, float>
+            {
+                { "Left Shoulder Down-Up", -0.25f },
+                { "Right Shoulder Down-Up", -0.25f },
+                { "Left Arm Down-Up", -0.65f },
+                { "Right Arm Down-Up", -0.65f },
+                { "Left Arm Front-Back", 0.18f },
+                { "Right Arm Front-Back", 0.18f },
+                { "Left Forearm Stretch", 0.72f },
+                { "Right Forearm Stretch", 0.72f },
+                { "Left Upper Leg Front-Back", 0.58f },
+                { "Right Upper Leg Front-Back", 0.58f },
+                { "Left Lower Leg Stretch", 0.99f },
+                { "Right Lower Leg Stretch", 0.99f },
+                { "Left Upper Leg In-Out", 0.02f },
+                { "Right Upper Leg In-Out", 0.02f },
+            };
+
+            foreach (var muscle in HumanTrait.MuscleName)
+            {
+                if (string.IsNullOrEmpty(muscle) || writtenProps.Contains(muscle)) continue;
+                float val = 0f;
+                if (proxyStand == null && fallbackOverrides.TryGetValue(muscle, out var custom))
+                {
+                    val = custom;
+                }
+                else if (muscle.IndexOf("Stretched", StringComparison.Ordinal) >= 0)
+                {
+                    // 指は軽く丸めた自然な位置
+                    val = 0.45f;
+                }
+                SetAnimatorConst(clip, muscle, val);
+            }
+
+            return clip;
+        }
+
+        static AnimationClip FindVrcProxyStandStillClip()
+        {
+            var clip = AssetDatabase.LoadAssetAtPath<AnimationClip>(VrcProxyStandStillPath);
+            if (clip != null)
+            {
+                return clip;
+            }
+
+            foreach (var guid in AssetDatabase.FindAssets("proxy_stand_still t:AnimationClip"))
+            {
+                var path = AssetDatabase.GUIDToAssetPath(guid);
+                var candidate = AssetDatabase.LoadAssetAtPath<AnimationClip>(path);
+                if (candidate != null && string.Equals(candidate.name, "proxy_stand_still", StringComparison.OrdinalIgnoreCase))
+                {
+                    return candidate;
+                }
+            }
+
+            return null;
+        }
+
+        static void SetAnimatorConst(AnimationClip clip, string propertyName, float value)
+        {
+            clip.SetCurve(string.Empty, typeof(Animator), propertyName, AnimationCurve.Constant(0f, 1f / 60f, value));
+        }
+
         public static AnimationClip CreateFrameAnimation(float interval)
         {
             var result = new AnimationClip();

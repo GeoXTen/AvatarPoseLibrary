@@ -11,8 +11,8 @@ namespace com.hhotatea.avatar_pose_library.component
         [SerializeField] string privacyPolicyUrl;
 
         [Header("Protocol")]
-        [SerializeField] bool logEventsEnabled = true;
-        [SerializeField] bool errorReportsEnabled = true;
+        [SerializeField] bool logEventsEnabled = false;
+        [SerializeField] bool errorReportsEnabled = false;
         [SerializeField] int privacyPolicyVersion = 1;
         [SerializeField] int schemaVersion = 1;
         [SerializeField] int requestTimeoutSeconds = 10;
