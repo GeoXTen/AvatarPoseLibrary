@@ -7,6 +7,7 @@ export interface VpmPackageVersion {
   name: string;
   displayName?: string;
   version: string;
+  unity?: string;
   description?: string;
   url?: string;
   zipSHA256?: string;
@@ -43,11 +44,13 @@ export function VpmManifestCard({
   const [detailsOpen, setDetailsOpen] = useState(false);
 
   return (
-    <aside className="apl-panel apl-manifest-panel" aria-label={copy.heading}>
-      <div className="apl-panel-head">
-        <h3 className="apl-panel-title">{copy.heading}</h3>
+    <aside className="apl-sheet apl-manifest-sheet" aria-label={copy.heading}>
+      <div className="apl-sheet-head">
+        <h2 className="apl-sheet-title">{copy.heading}</h2>
         {status === 'ready' && data?.latestPackage && (
-          <span className="apl-version-tag">v{data.latestPackage.version}</span>
+          <span className="apl-ver-pill apl-mono">
+            {data.latestPackage.version}
+          </span>
         )}
       </div>
 
@@ -61,11 +64,15 @@ export function VpmManifestCard({
       )}
 
       {status === 'error' && (
-        <div className="apl-manifest-state apl-state-error" role="alert">
+        <div className="apl-manifest-state" role="alert">
           <p className="apl-state-title">{copy.errorTitle}</p>
           <p className="apl-state-note">{copy.errorBody}</p>
           <div className="apl-state-actions">
-            <button type="button" onClick={onRetry} className="apl-btn-secondary">
+            <button
+              type="button"
+              onClick={onRetry}
+              className="apl-btn-secondary apl-btn-compact"
+            >
               {copy.retry}
             </button>
             <a
@@ -88,31 +95,39 @@ export function VpmManifestCard({
 
       {status === 'ready' && data?.latestPackage && (
         <div className="apl-manifest-body">
-          <dl className="apl-meta-list">
-            <div className="apl-meta-row">
+          <dl className="apl-kv-list">
+            <div className="apl-kv-row">
               <dt>{copy.packageId}</dt>
               <dd className="apl-mono">{data.latestPackage.name}</dd>
             </div>
-            <div className="apl-meta-row">
+            {data.latestPackage.displayName && (
+              <div className="apl-kv-row">
+                <dt>{copy.displayName}</dt>
+                <dd>{data.latestPackage.displayName}</dd>
+              </div>
+            )}
+            <div className="apl-kv-row">
               <dt>{copy.version}</dt>
               <dd className="apl-mono">{data.latestPackage.version}</dd>
             </div>
-            {data.id && (
-              <div className="apl-meta-row">
-                <dt>{copy.listingId}</dt>
-                <dd className="apl-mono">{data.id}</dd>
-              </div>
-            )}
-            <div className="apl-meta-row">
+            <div className="apl-kv-row">
+              <dt>{copy.unityTarget}</dt>
+              <dd className="apl-mono">{data.latestPackage.unity || '2022.3'}</dd>
+            </div>
+            <div className="apl-kv-row">
               <dt>{copy.author}</dt>
-              <dd>{data.author || data.latestPackage.author?.name || 'HhotateA (mod by GeoXTen)'}</dd>
+              <dd>
+                {data.author ||
+                  data.latestPackage.author?.name ||
+                  'HhotateA, GeoXTen Mod'}
+              </dd>
             </div>
           </dl>
 
           {data.latestPackage.vpmDependencies &&
             Object.keys(data.latestPackage.vpmDependencies).length > 0 && (
               <div className="apl-deps-block">
-                <h4 className="apl-subhead">{copy.dependencies}</h4>
+                <h3 className="apl-subhead">{copy.dependencies}</h3>
                 <ul className="apl-dep-list">
                   {Object.entries(data.latestPackage.vpmDependencies).map(
                     ([depName, depVer]) => (

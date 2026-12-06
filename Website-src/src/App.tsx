@@ -7,7 +7,9 @@ import {
   DownloadIcon,
   GitHubMark,
   MenuIcon,
+  MoonIcon,
   PlusSquareIcon,
+  SunIcon,
 } from './components/Icons';
 import { ModShowcase } from './components/ModShowcase';
 import { SlidingTabs, type TabItem } from './components/SlidingTabs';
@@ -17,6 +19,8 @@ import {
   type VpmPackageVersion,
 } from './components/VpmManifestCard';
 import { COPY, LINKS, type Lang } from './data/siteData';
+
+type Theme = 'light' | 'dark';
 
 interface GitHubReleaseAsset {
   name: string;
@@ -41,6 +45,12 @@ interface VpmIndexJson {
   >;
 }
 
+const DEFAULT_DEPS: [string, string][] = [
+  ['com.vrchat.avatars', '>=3.7.0'],
+  ['nadena.dev.ndmf', '>=1.5.0'],
+  ['nadena.dev.modular-avatar', '>=1.10.0'],
+];
+
 function compareSemverDesc(a: string, b: string): number {
   const pa = a.split('-')[0].split('.').map(Number);
   const pb = b.split('-')[0].split('.').map(Number);
@@ -60,8 +70,17 @@ function detectInitialLang(): Lang {
   return 'en';
 }
 
+function detectInitialTheme(): Theme {
+  if (typeof document !== 'undefined') {
+    const attr = document.documentElement.getAttribute('data-theme');
+    if (attr === 'dark' || attr === 'light') return attr;
+  }
+  return 'light';
+}
+
 export function App() {
   const [lang, setLang] = useState<Lang>(detectInitialLang);
+  const [theme, setTheme] = useState<Theme>(detectInitialTheme);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const menuButtonRef = useRef<HTMLButtonElement | null>(null);
 
@@ -82,7 +101,19 @@ export function App() {
     document.documentElement.lang = lang;
   }, [lang]);
 
-  // Close mobile nav drawer with Escape and return focus to trigger (R-32)
+  useEffect(() => {
+    document.documentElement.setAttribute('data-theme', theme);
+    try {
+      localStorage.setItem('apl-theme', theme);
+    } catch {
+      // Ignore storage access failures in private browsing
+    }
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) {
+      meta.setAttribute('content', theme === 'dark' ? '#111419' : '#f5f7fa');
+    }
+  }, [theme]);
+
   useEffect(() => {
     if (!mobileMenuOpen) return;
     const onKeyDown = (e: KeyboardEvent) => {
@@ -154,12 +185,20 @@ export function App() {
         }
       })
       .catch(() => {
-        // Fallback to LINKS.githubLatestRelease stays active
+        // Keep release page fallback active
       });
     return () => {
       active = false;
     };
   }, []);
+
+  const depEntries = useMemo<[string, string][]>(() => {
+    const vpmDeps = manifestData?.latestPackage?.vpmDependencies;
+    if (vpmDeps && Object.keys(vpmDeps).length > 0) {
+      return Object.entries(vpmDeps);
+    }
+    return DEFAULT_DEPS;
+  }, [manifestData]);
 
   const installTabs: TabItem<'vcc' | 'unitypackage' | 'cli'>[] = useMemo(
     () => [
@@ -171,9 +210,9 @@ export function App() {
             <ol className="apl-step-list">
               {copy.install.vccSteps.map((step, idx) => (
                 <li key={step.title} className="apl-step-item">
-                  <span className="apl-step-num apl-mono">0{idx + 1}</span>
+                  <span className="apl-step-num apl-mono">{idx + 1}.</span>
                   <div>
-                    <h4 className="apl-step-title">{step.title}</h4>
+                    <h3 className="apl-step-title">{step.title}</h3>
                     <p className="apl-step-body">{step.body}</p>
                   </div>
                 </li>
@@ -191,9 +230,9 @@ export function App() {
             <ol className="apl-step-list">
               {copy.install.pkgSteps.map((step, idx) => (
                 <li key={step.title} className="apl-step-item">
-                  <span className="apl-step-num apl-mono">0{idx + 1}</span>
+                  <span className="apl-step-num apl-mono">{idx + 1}.</span>
                   <div>
-                    <h4 className="apl-step-title">{step.title}</h4>
+                    <h3 className="apl-step-title">{step.title}</h3>
                     <p className="apl-step-body">{step.body}</p>
                   </div>
                 </li>
@@ -201,19 +240,13 @@ export function App() {
             </ol>
             <div className="apl-deps-inline">
               <p className="apl-subhead">{copy.install.pkgDepsLabel}</p>
-              <ul className="apl-dep-list">
-                <li className="apl-dep-item">
-                  <span className="apl-mono">com.vrchat.avatars</span>
-                  <span className="apl-mono apl-dep-ver">&gt;= 3.8.0</span>
-                </li>
-                <li className="apl-dep-item">
-                  <span className="apl-mono">nadena.dev.ndmf</span>
-                  <span className="apl-mono apl-dep-ver">&gt;= 1.7.9</span>
-                </li>
-                <li className="apl-dep-item">
-                  <span className="apl-mono">nadena.dev.modular-avatar</span>
-                  <span className="apl-mono apl-dep-ver">&gt;= 1.12.5</span>
-                </li>
+              <ul className="apl-dep-list apl-dep-list-inline">
+                {depEntries.map(([name, ver]) => (
+                  <li key={name} className="apl-dep-item">
+                    <span className="apl-mono">{name}</span>
+                    <span className="apl-mono apl-dep-ver">{ver}</span>
+                  </li>
+                ))}
               </ul>
             </div>
           </div>
@@ -238,14 +271,11 @@ export function App() {
         ),
       },
     ],
-    [copy],
+    [copy, depEntries],
   );
 
   const displayedVersion =
-    releaseTag ||
-    (manifestData?.latestPackage?.version
-      ? `v${manifestData.latestPackage.version}`
-      : '');
+    manifestData?.latestPackage?.version || releaseTag || '1.2.20261206';
 
   return (
     <div className="apl-shell">
@@ -259,11 +289,12 @@ export function App() {
             <img
               src="./icon.ico"
               alt=""
-              width={28}
-              height={28}
+              width={26}
+              height={26}
               className="apl-brand-icon"
             />
-            <span className="apl-brand-name">AvatarPoseLibrary</span>
+            <span className="apl-brand-name">Avatar Pose Library</span>
+            <span className="apl-brand-ver apl-mono">{displayedVersion}</span>
           </a>
 
           <nav className="apl-nav-desktop" aria-label="Primary">
@@ -280,7 +311,7 @@ export function App() {
               href={LINKS.githubRepo}
               target="_blank"
               rel="noopener noreferrer"
-              className="apl-nav-link apl-nav-github"
+              className="apl-nav-link"
             >
               <GitHubMark className="apl-nav-icon" />
               <span>{copy.nav.github}</span>
@@ -308,12 +339,38 @@ export function App() {
             </div>
 
             <button
+              type="button"
+              className="apl-icon-trigger"
+              aria-label={
+                theme === 'dark'
+                  ? copy.nav.themeToLight
+                  : copy.nav.themeToDark
+              }
+              title={
+                theme === 'dark'
+                  ? copy.nav.themeToLight
+                  : copy.nav.themeToDark
+              }
+              onClick={() =>
+                setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'))
+              }
+            >
+              {theme === 'dark' ? (
+                <SunIcon className="apl-theme-icon" />
+              ) : (
+                <MoonIcon className="apl-theme-icon" />
+              )}
+            </button>
+
+            <button
               ref={menuButtonRef}
               type="button"
               className="apl-mobile-trigger"
               aria-expanded={mobileMenuOpen}
               aria-controls="mobile-nav-drawer"
-              aria-label={mobileMenuOpen ? copy.nav.menuClose : copy.nav.menuOpen}
+              aria-label={
+                mobileMenuOpen ? copy.nav.menuClose : copy.nav.menuOpen
+              }
               onClick={() => setMobileMenuOpen((prev) => !prev)}
             >
               {mobileMenuOpen ? (
@@ -369,121 +426,103 @@ export function App() {
 
       <main id="main-content">
         <section className="apl-hero">
-          <div className="apl-container apl-hero-inner">
-            <img
-              src="./banner.png"
-              alt="Avatar Pose Library"
-              width={4501}
-              height={2048}
-              fetchPriority="high"
-              decoding="sync"
-              className="apl-hero-banner"
-            />
-
-            <h1 className="apl-hero-title">{copy.hero.title}</h1>
-
-            <p className="apl-hero-meta">
-              <span>{copy.hero.forkNote}</span>
-              {displayedVersion && (
-                <code className="apl-mono apl-inline-ver">{displayedVersion}</code>
-              )}
-            </p>
-
-            <p className="apl-hero-desc">{copy.hero.description}</p>
-
-            <div className="apl-hero-actions">
-              <a href={LINKS.vccAddUrl} className="apl-btn-primary">
-                <PlusSquareIcon className="apl-btn-icon" />
-                <span>{copy.hero.addToVcc}</span>
-              </a>
-
-              <a
-                href={unityPkgUrl}
-                className="apl-btn-secondary"
-                title={
-                  unityPkgName
-                    ? `Download ${unityPkgName}`
-                    : copy.hero.releaseFallback
-                }
-              >
-                <DownloadIcon className="apl-btn-icon" />
-                <span>{copy.hero.downloadUnityPkg}</span>
-              </a>
-
-              <a
-                href={LINKS.wikiUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="apl-btn-ghost"
-              >
-                {copy.hero.manual}
-              </a>
-            </div>
-
-            <div className="apl-vpm-bar">
-              <label htmlFor="vpm-listing-url" className="apl-vpm-label">
-                {copy.hero.vpmUrlLabel}
-              </label>
-              <div className="apl-vpm-input-row">
-                <input
-                  id="vpm-listing-url"
-                  type="text"
-                  readOnly
-                  value={LINKS.listingUrl}
-                  onFocus={(e) => e.currentTarget.select()}
-                  className="apl-vpm-input apl-mono"
-                />
-                <CopyButton
-                  value={LINKS.listingUrl}
-                  label={copy.hero.copyUrl}
-                  copiedLabel={copy.hero.copied}
-                  showText
-                  className="apl-vpm-copy-btn"
-                />
-              </div>
-            </div>
-
-            <div className="apl-community-row">
-              <a
-                href={LINKS.discordUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="apl-community-link"
-              >
-                <DiscordMark className="apl-community-icon" />
-                <span>{copy.hero.discordLabel}</span>
-              </a>
-              <span className="apl-divider-dot" aria-hidden="true">
-                /
-              </span>
-              <a
-                href={LINKS.boothDonationUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="apl-community-link"
-              >
-                <span>{copy.hero.boothLabel}</span>
-              </a>
-            </div>
-          </div>
-        </section>
-
-        <section id="install" className="apl-section apl-install-section">
-          <div className="apl-container">
-            <div className="apl-section-header">
-              <h2 className="apl-section-title">{copy.install.heading}</h2>
-              <p className="apl-section-lead">{copy.install.lead}</p>
-            </div>
-
-            <div className="apl-install-split">
-              <div className="apl-panel">
-                <SlidingTabs
-                  items={installTabs}
-                  ariaLabel={copy.install.heading}
-                  defaultValue="vcc"
+          <div className="apl-container apl-hero-grid">
+            <div className="apl-hero-main">
+              <div className="apl-banner-frame">
+                <img
+                  src="./banner.png"
+                  alt="Avatar Pose Library"
+                  width={4501}
+                  height={2048}
+                  fetchPriority="high"
+                  decoding="sync"
+                  className="apl-hero-banner"
                 />
               </div>
 
+              <p className="apl-hero-eyebrow">{copy.hero.eyebrow}</p>
+              <h1 className="apl-hero-title">{copy.hero.headline}</h1>
+              <p className="apl-hero-desc">{copy.hero.description}</p>
+
+              <div className="apl-hero-actions">
+                <a href={LINKS.vccAddUrl} className="apl-btn-primary">
+                  <PlusSquareIcon className="apl-btn-icon" />
+                  <span>{copy.hero.addToVcc}</span>
+                </a>
+
+                <a
+                  href={unityPkgUrl}
+                  className="apl-btn-secondary"
+                  title={
+                    unityPkgName
+                      ? `Download ${unityPkgName}`
+                      : copy.hero.releaseFallback
+                  }
+                >
+                  <DownloadIcon className="apl-btn-icon" />
+                  <span>{copy.hero.downloadUnityPkg}</span>
+                </a>
+              </div>
+
+              <div className="apl-vpm-bar">
+                <label htmlFor="vpm-listing-url" className="apl-vpm-label">
+                  {copy.hero.vpmUrlLabel}
+                </label>
+                <div className="apl-vpm-input-row">
+                  <input
+                    id="vpm-listing-url"
+                    type="text"
+                    readOnly
+                    value={LINKS.listingUrl}
+                    onFocus={(e) => e.currentTarget.select()}
+                    className="apl-vpm-input apl-mono"
+                  />
+                  <CopyButton
+                    value={LINKS.listingUrl}
+                    label={copy.hero.copyUrl}
+                    copiedLabel={copy.hero.copied}
+                    showText
+                    className="apl-vpm-copy-btn"
+                  />
+                </div>
+              </div>
+
+              <div className="apl-community-row">
+                <a
+                  href={LINKS.wikiUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="apl-community-link"
+                >
+                  <span>{copy.hero.manual}</span>
+                </a>
+                <span className="apl-sep" aria-hidden="true">
+                  /
+                </span>
+                <a
+                  href={LINKS.discordUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="apl-community-link"
+                >
+                  <DiscordMark className="apl-community-icon" />
+                  <span>{copy.hero.discordLabel}</span>
+                </a>
+                <span className="apl-sep" aria-hidden="true">
+                  /
+                </span>
+                <a
+                  href={LINKS.boothDonationUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="apl-community-link"
+                >
+                  <span>{copy.hero.boothLabel}</span>
+                </a>
+              </div>
+            </div>
+
+            <div className="apl-hero-aside">
               <VpmManifestCard
                 status={manifestStatus}
                 data={manifestData}
@@ -495,7 +534,28 @@ export function App() {
           </div>
         </section>
 
-        <ModShowcase modCopy={copy.modSection} coreCopy={copy.coreSection} />
+        <section id="install" className="apl-section apl-install-section">
+          <div className="apl-container apl-install-grid">
+            <div className="apl-install-intro">
+              <h2 className="apl-section-title">{copy.install.heading}</h2>
+              <p className="apl-section-lead">{copy.install.lead}</p>
+            </div>
+
+            <div className="apl-install-body">
+              <SlidingTabs
+                items={installTabs}
+                ariaLabel={copy.install.heading}
+                defaultValue="vcc"
+              />
+            </div>
+          </div>
+        </section>
+
+        <ModShowcase
+          freezeCopy={copy.freezeSection}
+          modCopy={copy.modSection}
+          coreCopy={copy.coreSection}
+        />
 
         <BoothGallery copy={copy.gallery} />
       </main>
@@ -514,7 +574,7 @@ export function App() {
               </a>
             </p>
             <p className="apl-footer-sub">
-              <span>{copy.footer.coCreatorsPrefix}</span>{' '}
+              <span>{copy.footer.coCreatorsLabel}</span>{' '}
               <span>{copy.footer.logoBy}</span>{' '}
               <a
                 href={LINKS.lowteqUrl}
@@ -523,7 +583,7 @@ export function App() {
               >
                 lowteq
               </a>
-              {' / '}
+              {', '}
               <span>{copy.footer.storeBy}</span>{' '}
               <a
                 href={LINKS.meronFarmUrl}
@@ -532,8 +592,9 @@ export function App() {
               >
                 meron-farm
               </a>
+              {'. '}
+              {copy.footer.forkBy}
             </p>
-            <p className="apl-footer-sub">{copy.footer.forkBy}</p>
           </div>
 
           <div className="apl-footer-links">

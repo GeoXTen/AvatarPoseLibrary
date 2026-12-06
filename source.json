@@ -7,7 +7,7 @@
     "url": "https://github.com/GeoXTen/AvatarPoseLibrary",
     "email": ""
   },
-  "description": "Modified AvatarPoseLibrary (APL) for VRChat — Avatar Freeze (52-bone live pose + post-AAO PhysBone freeze + optional 12-bit Late-Join Sync), smooth pose transitions, per-category variation slider, redesigned rotation icons, and body rotation/height rig. Originally created by HhotateA.",
+  "description": "GeoXTen Mod fork of Avatar Pose Library by HhotateA. Adds 52-bone avatar freeze, post-AAO PhysBone lock, optional 12-bit late-join sync, smooth pose transitions, per-category variation sliders, and body rotation and height rigs.",
   "infoLink": {
     "text": "GitHub Repository",
     "url": "https://github.com/GeoXTen/AvatarPoseLibrary"

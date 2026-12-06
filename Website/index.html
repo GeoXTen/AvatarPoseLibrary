@@ -1,31 +1,41 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="light">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="description" content="Avatar Pose Library (APL) GeoXTen Mod VPM listing for VRChat Creator Companion (VCC) and ALCOM. Original tool by HhotateA.">
-  <meta name="theme-color" content="#0e0f14">
-  <title>AvatarPoseLibrary | VPM Listing (GeoXTen Mod)</title>
+  <meta name="description" content="GeoXTen Mod VPM repository for Avatar Pose Library by HhotateA. Adds 52-bone avatar freeze, post-AAO PhysBone lock, optional late-join sync, and smooth pose transitions.">
+  <meta name="theme-color" content="#f5f7fa">
+  <title>Avatar Pose Library, GeoXTen Mod VPM</title>
   <link rel="icon" href="./icon.ico">
   <link rel="preload" as="image" href="./banner.png" fetchpriority="high">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Zen+Kaku+Gothic+Antique:wght@400;500;700&display=swap" rel="stylesheet">
+  <script>
+    (function () {
+      try {
+        var saved = localStorage.getItem('apl-theme');
+        if (saved === 'dark' || saved === 'light') {
+          document.documentElement.setAttribute('data-theme', saved);
+        }
+      } catch (e) {}
+    })();
+  </script>
   <script type="module" crossorigin src="./assets/apl-site.js"></script>
   <link rel="stylesheet" crossorigin href="./assets/apl-site.css">
 </head>
 <body>
   <div id="root">
-    <div style="min-height:100vh;background:#0e0f14;color:#f4f6fa;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:2rem;text-align:center;font-family:'Zen Kaku Gothic Antique',sans-serif;">
-      <img src="./banner.png" alt="Avatar Pose Library" width="4501" height="2048" fetchpriority="high" decoding="sync" style="width:min(540px,88vw);height:auto;display:block;margin-bottom:1.5rem;">
+    <div style="min-height:100vh;background:#f5f7fa;color:#141820;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:2rem;text-align:center;font-family:'Zen Kaku Gothic Antique',sans-serif;">
+      <img src="./banner.png" alt="Avatar Pose Library" width="4501" height="2048" fetchpriority="high" decoding="sync" style="width:min(460px,88vw);height:auto;display:block;margin-bottom:1.5rem;">
       <noscript>
-        <p style="color:#b8beca;max-width:480px;line-height:1.6;">
+        <p style="color:#4a5568;max-width:480px;line-height:1.6;">
           JavaScript is disabled. Add this VPM repository directly in VCC or ALCOM:
         </p>
-        <p><a href="vcc://vpm/addRepo?url=https://geoxten.github.io/AvatarPoseLibrary/index.json" style="color:#79d3ff;">Add to VCC / ALCOM</a></p>
-        <p><code style="color:#f4f6fa;">https://geoxten.github.io/AvatarPoseLibrary/index.json</code></p>
+        <p><a href="vcc://vpm/addRepo?url=https://geoxten.github.io/AvatarPoseLibrary/index.json" style="color:#1b68c4;">Add to VCC or ALCOM</a></p>
+        <p><code style="color:#141820;">https://geoxten.github.io/AvatarPoseLibrary/index.json</code></p>
       </noscript>
     </div>
-  </div>
+  </div>
 </body>
 </html>

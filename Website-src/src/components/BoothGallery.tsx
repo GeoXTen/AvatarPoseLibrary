@@ -27,12 +27,6 @@ function selectGalleryItems(raw: BoothItem[]): BoothItem[] {
   return pool.slice(0, 15);
 }
 
-/**
- * Preserves HhotateA's original BOOTH compatible products horizontal reel,
- * upgraded with accessible Pause/Play control (R-39), prefers-reduced-motion
- * respect, real hover/focus pause, fixed 140x140 geometry (zero CLS, R-40),
- * and explicit loading/fallback/error states (R-27).
- */
 export function BoothGallery({ copy }: BoothGalleryProps) {
   const [items, setItems] = useState<BoothItem[]>([]);
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
@@ -66,7 +60,6 @@ export function BoothGallery({ copy }: BoothGalleryProps) {
       setStatus('ready');
       return;
     } catch {
-      // Fallback cleanly to local snapshot shipped with APL
       try {
         const localRes = await fetch('./products.json');
         if (!localRes.ok) throw new Error(`HTTP ${localRes.status}`);
@@ -97,7 +90,7 @@ export function BoothGallery({ copy }: BoothGalleryProps) {
       if (!pausedRef.current && !hoveredRef.current && !focusedRef.current) {
         const halfWidth = track.scrollWidth / 2;
         if (halfWidth > 0) {
-          scrollPosRef.current += 0.45;
+          scrollPosRef.current += 0.4;
           if (scrollPosRef.current >= halfWidth) {
             scrollPosRef.current -= halfWidth;
           }
@@ -124,6 +117,14 @@ export function BoothGallery({ copy }: BoothGalleryProps) {
             <p className="apl-section-lead">{copy.lead}</p>
           </div>
           <div className="apl-gallery-controls">
+            <a
+              href={LINKS.boothFormUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="apl-text-link"
+            >
+              {copy.registerForm}
+            </a>
             <button
               type="button"
               className="apl-btn-secondary apl-btn-compact"
@@ -159,7 +160,7 @@ export function BoothGallery({ copy }: BoothGalleryProps) {
         )}
 
         {status === 'error' && (
-          <div className="apl-panel apl-gallery-error" role="alert">
+          <div className="apl-sheet apl-gallery-error" role="alert">
             <p>{copy.error}</p>
             <button
               type="button"
@@ -206,11 +207,12 @@ export function BoothGallery({ copy }: BoothGalleryProps) {
                       <img
                         src={item.thumbnail}
                         alt={isDuplicate ? '' : item.title}
-                        width={140}
-                        height={140}
+                        width={148}
+                        height={148}
                         loading="lazy"
                         decoding="async"
                       />
+                      <span className="apl-gallery-caption">{item.title}</span>
                     </a>
                   );
                 })}
@@ -222,17 +224,6 @@ export function BoothGallery({ copy }: BoothGalleryProps) {
             )}
           </>
         )}
-
-        <div className="apl-gallery-footer">
-          <a
-            href={LINKS.boothFormUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="apl-text-link"
-          >
-            {copy.registerForm}
-          </a>
-        </div>
       </div>
     </section>
   );

@@ -7,7 +7,8 @@ export const LINKS = {
   vpmCliCmd:
     'vpm add repo https://geoxten.github.io/AvatarPoseLibrary/index.json',
   githubRepo: 'https://github.com/GeoXTen/AvatarPoseLibrary',
-  githubLatestRelease: 'https://github.com/GeoXTen/AvatarPoseLibrary/releases/latest/',
+  githubLatestRelease:
+    'https://github.com/GeoXTen/AvatarPoseLibrary/releases/latest/',
   githubLatestApi:
     'https://api.github.com/repos/GeoXTen/AvatarPoseLibrary/releases/latest',
   upstreamRepo: 'https://github.com/HhotateA/AvatarPoseLibrary',
@@ -26,13 +27,25 @@ export const LINKS = {
   privacyUrl: './privacy.html',
 } as const;
 
+export interface FreezeSpecRow {
+  feature: string;
+  cost: string;
+  behavior: string;
+}
+
+export interface MenuIconPreview {
+  src: string;
+  label: string;
+  note: string;
+}
+
 export interface ModChangeItem {
   id: string;
-  index: string;
   title: string;
+  costTag: string;
   summary: string;
   detail: string;
-  scope: string;
+  files: string;
 }
 
 export interface CoreCapability {
@@ -48,10 +61,12 @@ export interface SiteCopy {
     github: string;
     menuOpen: string;
     menuClose: string;
+    themeToDark: string;
+    themeToLight: string;
   };
   hero: {
-    title: string;
-    forkNote: string;
+    eyebrow: string;
+    headline: string;
     description: string;
     addToVcc: string;
     downloadUnityPkg: string;
@@ -61,8 +76,26 @@ export interface SiteCopy {
     vpmUrlLabel: string;
     copyUrl: string;
     copied: string;
-    releaseLoading: string;
     releaseFallback: string;
+  };
+  manifest: {
+    heading: string;
+    loading: string;
+    errorTitle: string;
+    errorBody: string;
+    retry: string;
+    empty: string;
+    packageId: string;
+    displayName: string;
+    version: string;
+    unityTarget: string;
+    author: string;
+    dependencies: string;
+    technicalDetails: string;
+    shaLabel: string;
+    copySha: string;
+    directZip: string;
+    rawJson: string;
   };
   install: {
     heading: string;
@@ -80,28 +113,23 @@ export interface SiteCopy {
     cliFollowup: string;
     copyCmd: string;
   };
-  manifest: {
+  freezeSection: {
     heading: string;
-    loading: string;
-    errorTitle: string;
-    errorBody: string;
-    retry: string;
-    empty: string;
-    packageId: string;
-    version: string;
-    listingId: string;
-    author: string;
-    dependencies: string;
-    technicalDetails: string;
-    shaLabel: string;
-    copySha: string;
-    directZip: string;
-    rawJson: string;
+    lead: string;
+    tableHeaders: {
+      feature: string;
+      cost: string;
+      behavior: string;
+    };
+    rows: FreezeSpecRow[];
+    menuHeading: string;
+    menuNote: string;
+    icons: MenuIconPreview[];
   };
   modSection: {
     heading: string;
     lead: string;
-    scopeLabel: string;
+    filesLabel: string;
     items: ModChangeItem[];
   };
   coreSection: {
@@ -123,7 +151,7 @@ export interface SiteCopy {
   footer: {
     originalBy: string;
     originalName: string;
-    coCreatorsPrefix: string;
+    coCreatorsLabel: string;
     logoBy: string;
     storeBy: string;
     forkBy: string;
@@ -137,431 +165,525 @@ export const COPY: Record<Lang, SiteCopy> = {
   en: {
     nav: {
       install: 'Install',
-      changes: 'Mod Changes',
-      gallery: 'BOOTH Gallery',
+      changes: 'Changes',
+      gallery: 'BOOTH items',
       github: 'GitHub',
       menuOpen: 'Open navigation menu',
       menuClose: 'Close navigation menu',
+      themeToDark: 'Switch to dark theme',
+      themeToLight: 'Switch to light theme',
     },
     hero: {
-      title: 'Avatar Pose Library',
-      forkNote: 'GeoXTen Mod VPM Listing (Original by HhotateA)',
+      eyebrow: 'GeoXTen Mod for HhotateA Avatar Pose Library',
+      headline: 'VRChat pose tool with live bone and PhysBone freeze.',
       description:
-        'Manage and apply VRChat avatar poses in Unity with minimal synced parameters, automatic thumbnails, and modular components. This VPM repository distributes the GeoXTen fork for VCC and ALCOM.',
-      addToVcc: 'Add to VCC / ALCOM',
+        'This VPM repository distributes GeoXTen Mod, a fork of Avatar Pose Library by HhotateA. It adds world-space avatar freeze, post-AAO PhysBone locking, smooth pose cross-fades, and per-category variation sliders.',
+      addToVcc: 'Add to VCC or ALCOM',
       downloadUnityPkg: 'Download UnityPackage',
-      manual: 'Manual (Wiki)',
-      discordLabel: 'Original APL Discord',
+      manual: 'Wiki manual',
+      discordLabel: 'HhotateA Discord',
       boothLabel: 'Support HhotateA on BOOTH',
-      vpmUrlLabel: 'VPM Repository URL',
+      vpmUrlLabel: 'VPM repository URL',
       copyUrl: 'Copy URL',
       copied: 'Copied',
-      releaseLoading: 'Checking latest release...',
-      releaseFallback: 'Open GitHub Releases',
+      releaseFallback: 'Open GitHub releases',
+    },
+    manifest: {
+      heading: 'Package manifest',
+      loading: 'Loading metadata from index.json...',
+      errorTitle: 'Could not load index.json',
+      errorBody:
+        'Check your connection or open the manifest link directly. You can still paste the VPM repository URL into VCC or ALCOM.',
+      retry: 'Retry',
+      empty: 'No packages appear in index.json right now.',
+      packageId: 'Package ID',
+      displayName: 'Display name',
+      version: 'Version',
+      unityTarget: 'Unity version',
+      author: 'Author',
+      dependencies: 'Required packages',
+      technicalDetails: 'Archive SHA-256 and direct links',
+      shaLabel: 'Zip SHA-256',
+      copySha: 'Copy SHA-256',
+      directZip: 'Download VPM zip',
+      rawJson: 'Open index.json',
     },
     install: {
-      heading: 'Installation',
-      lead: 'Add this VPM listing to VRChat Creator Companion or ALCOM so dependencies resolve automatically, or import the standalone UnityPackage.',
+      heading: 'Install',
+      lead: 'Use VCC or ALCOM so VRChat SDK, NDMF, and Modular Avatar install automatically. You can also import the standalone UnityPackage.',
       tabs: {
-        vcc: 'VCC / ALCOM',
+        vcc: 'VCC or ALCOM',
         unitypackage: 'UnityPackage',
         cli: 'VPM CLI',
       },
       vccSteps: [
         {
-          title: 'Register the repository',
-          body: 'Click "Add to VCC / ALCOM" above, or open Settings > Packages > Add Repository in VCC/ALCOM and paste the index.json URL.',
+          title: 'Add the VPM repository',
+          body: 'Click "Add to VCC or ALCOM" above. You can also open Settings, then Packages, then Add Repository and paste the index.json URL.',
         },
         {
-          title: 'Confirm the listing is enabled',
-          body: 'Make sure "Avatar Pose Library (GeoXTen Mod)" is checked in your Selected Repos list.',
+          title: 'Enable the repository in your project',
+          body: 'Open Selected Repos and verify that "Avatar Pose Library (GeoXTen Mod)" is checked.',
         },
         {
-          title: 'Install v1.2.20261206 into your project',
-          body: 'Open your Avatar project in VCC or ALCOM and add AvatarPoseLibrary (GeoXTen Mod). Required versions of VRChat SDK, NDMF, and Modular Avatar resolve automatically.',
+          title: 'Install version 1.2.20261206',
+          body: 'Open your avatar project in VCC or ALCOM and add AvatarPoseLibrary (GeoXTen Mod). Required versions of VRChat SDK, NDMF, and Modular Avatar install with it.',
         },
       ],
       vccNote:
-        'Package ID stays com.hhotatea.avatar-pose-library (version 1.2.20261206, displayName "AvatarPoseLibrary (GeoXTen Mod)"), so it updates cleanly over upstream 1.2.44 without breaking existing avatar scenes.',
+        'The package ID stays com.hhotatea.avatar-pose-library at version 1.2.20261206. Updating from HhotateA 1.2.44 keeps your existing scenes and prefabs.',
       pkgSteps: [
         {
           title: 'Install required dependencies first',
-          body: 'Ensure your Unity project already includes the minimum VRChat SDK, NDMF, and Modular Avatar packages listed below.',
+          body: 'Confirm that your Unity project already has VRChat Avatars SDK, NDMF, and Modular Avatar at or above the versions listed below.',
         },
         {
-          title: 'Download the latest release package',
-          body: 'Click "Download UnityPackage" in the hero section or grab it from GeoXTen/AvatarPoseLibrary Releases.',
+          title: 'Download the UnityPackage',
+          body: 'Click "Download UnityPackage" at the top of this page or download it from the GeoXTen GitHub releases page.',
         },
         {
           title: 'Import into Unity',
-          body: 'Drag and drop the .unitypackage into your Unity project window, review the asset list, and click Import.',
+          body: 'Drag the .unitypackage file into the Unity editor window, review the asset list, and click Import.',
         },
       ],
-      pkgDepsLabel: 'Required dependencies',
+      pkgDepsLabel: 'Minimum package versions',
       cliIntro:
-        'If you manage VRChat packages from the command line with vrc-get or the official VPM CLI, add the repository with:',
+        'Run this command with vrc-get or the VPM CLI to register the VPM repository:',
       cliFollowup:
-        'Then install com.hhotatea.avatar-pose-library into your avatar project directory.',
+        'After adding the VPM repository, install com.hhotatea.avatar-pose-library in your avatar project.',
       copyCmd: 'Copy command',
     },
-    manifest: {
-      heading: 'Live VPM Manifest',
-      loading: 'Loading repository metadata from index.json...',
-      errorTitle: 'Could not read index.json',
-      errorBody:
-        'Check your connection or open the raw manifest URL directly. You can still register the URL in VCC or ALCOM.',
-      retry: 'Retry',
-      empty: 'No packages are currently listed in this repository manifest.',
-      packageId: 'Package ID',
-      version: 'Latest Version',
-      listingId: 'Listing ID',
-      author: 'Maintainer',
-      dependencies: 'VPM Dependencies',
-      technicalDetails: 'SHA-256 & archive links',
-      shaLabel: 'Archive SHA-256',
-      copySha: 'Copy SHA-256',
-      directZip: 'Download VPM .zip',
-      rawJson: 'Inspect raw index.json',
-    },
-    modSection: {
-      heading: 'GeoXTen Mod Additions',
-      lead: 'Changes built on top of HhotateA upstream 1.2.44 and shipped in 1.2.20261206. Select any item to inspect implementation details.',
-      scopeLabel: 'Affected scope',
-      items: [
+    freezeSection: {
+      heading: 'Avatar freeze and PhysBone lock',
+      lead: 'Toggle Avatar Freeze inside the Settings menu to lock your body, fingers, and PhysBones in world space while your viewpoint moves away.',
+      tableHeaders: {
+        feature: 'Component',
+        cost: 'Synced cost',
+        behavior: 'Behavior in VRChat',
+      },
+      rows: [
         {
-          id: 'avatar-freeze',
-          index: '01',
-          title: 'Avatar Freeze / Decoy Clone (52-Bone + PhysBone Freeze)',
-          summary:
-            'Freeze your exact live standing, crouch, prone, finger, VR/FBT, and mid-air PhysBone pose in place (1 synced bit) while freely walking around invisibly, with pose switching and radial-0% initial-pose restore.',
-          detail:
-            'Adds a Settings -> Avatar Freeze toggle backed by AnimPoseFreezeAnchor + up to 52 native VRCConstraint bone helpers (body + 30 fingers) in a 5-state machine (CaptureFreeze / Frozen / FrozenPosePlay / ResetCache), post-AAO VRCPhysBone freeze (+0 bits, preserving mid-air sway via resetWhenDisabled = false), SkinnedMeshRenderer bounds/probeAnchor/AlwaysAnimate protection, and optional 12-bit Freeze Late-Join Sync (±512m, ~1cm / <0.25° precision).',
-          scope: 'BodyRotationRigBuilder, FreezePhysBoneBuilder, FreezeLateJoinSyncBuilder, AnimationLayerBuilder',
+          feature: 'Live 52-bone snapshot',
+          cost: '1 bit',
+          behavior:
+            'Avatar Freeze captures standing, crouch, prone, VR, full-body tracking, and 30 finger bones using native VRCConstraint FreezeToWorld. A five-state controller resets the constraint cache on unfreeze so repeated freezes at new spots do not snap back.',
         },
         {
+          feature: 'Pose switching while frozen',
+          cost: '0 extra bits',
+          behavior:
+            'Switch Avatar Pose Library poses, variation radials, mirror, and speed while frozen. Returning a variation radial to 0 percent or turning the pose off restores the original frozen snapshot.',
+        },
+        {
+          feature: 'Post-AAO PhysBone lock',
+          cost: '0 extra bits',
+          behavior:
+            'This NDMF pass runs after Modular Avatar and Avatar Optimizer. It clears resetWhenDisabled before disabling every VRCPhysBone so hair, skirts, tails, and sleeves freeze in their current dynamic pose without snapping to rest.',
+        },
+        {
+          feature: 'Optional late-join sync',
+          cost: '12 bits, off by default',
+          behavior:
+            'Enable the Freeze Late-Join Sync checkbox in the Inspector to broadcast world coordinates and yaw within 512 meters at about 1 centimeter and under 0.25 degrees precision. Measurement contacts turn off after the first 5.8 second pass.',
+        },
+      ],
+      menuHeading: 'Included expression menu icons',
+      menuNote:
+        'Five 2048 by 2048 pixel icons redesigned to stay readable next to VRChat radial percentages and badges.',
+      icons: [
+        {
+          src: './icons/avatarFreeze.png',
+          label: 'Avatar Freeze',
+          note: 'Settings toggle',
+        },
+        {
+          src: './icons/bodyRotation.png',
+          label: 'Rotation',
+          note: 'Submenu icon',
+        },
+        {
+          src: './icons/bodyRotationX.png',
+          label: 'Tilt X',
+          note: 'Pitch radial',
+        },
+        {
+          src: './icons/bodyRotationY.png',
+          label: 'Tilt Y',
+          note: 'Yaw radial',
+        },
+        {
+          src: './icons/bodyRotationZ.png',
+          label: 'Tilt Z',
+          note: 'Roll radial',
+        },
+      ],
+    },
+    modSection: {
+      heading: 'Other changes in GeoXTen Mod',
+      lead: 'Built on HhotateA version 1.2.44 and shipped in version 1.2.20261206.',
+      filesLabel: 'Modified files',
+      items: [
+        {
           id: 'smooth-transition',
-          index: '02',
           title: 'Zero-flick pose transitions',
+          costTag: '0 extra bits',
           summary:
-            'Configurable cross-fade duration (default 0.35s) with direct AnyState to Pose transitions so switching poses no longer snaps through rest pose.',
+            'Cross-fade directly between poses over a configurable duration, 0.35 seconds by default.',
           detail:
-            'Replaces the intermediate reset hop with direct AnyState -> Pose transitions in both AnimPoseMotion and AnimPoseFx, paired with zero-drop AnimPoseParam routing (Pose -> Default -> Reserve) and a per-library poseTransitionDuration slider in the Inspector.',
-          scope: 'AnimationLayerBuilder, AnimatorBuilder, Inspector',
+            'AnimPoseMotion and AnimPoseFx route from AnyState directly to each Pose state. AnimPoseParam switches from Pose to Default and then Reserve without dropping AnimPoseFlag or AnimPosePlay to zero, which removes the one-frame rest flicker.',
+          files: 'AnimationLayerBuilder.cs, AnimatorBuilder.cs, AvatarPoseLibraryEditor.cs',
         },
         {
           id: 'per-category-slider',
-          index: '03',
-          title: 'Per-category Variation Slider',
+          title: 'Per-category variation slider',
+          costTag: '0 extra bits',
           summary:
-            'Choose radial slider or toggle buttons independently for each pose category subfolder with zero extra synced VRChat parameter bits.',
+            'Pick a radial slider or toggle buttons independently for each pose category folder.',
           detail:
-            'Adds PoseCategory.useVariationSlider. Checked categories expose a Radial Puppet inside their subfolder, while unchecked categories keep standard toggle buttons. All per-category variation floats and toggle ints stay localOnly = true and funnel through the single synced AnimPoseFlag.',
-          scope: 'MenuBuilder, ParameterBuilder, AnimatorBuilder',
+            'PoseCategory.useVariationSlider controls whether a category submenu shows a Radial Puppet or standard toggles. Category floats and toggle integers stay localOnly and write to the shared synced AnimPoseFlag parameter.',
+          files: 'MenuBuilder.cs, ParameterBuilder.cs, AnimatorBuilder.cs',
         },
         {
-          id: 'body-rotation',
-          index: '04',
-          title: 'Body Rotation Rig & Redesigned Icons',
+          id: 'body-rotation-height',
+          title: 'Body rotation and constraint height rig',
+          costTag: 'Pose-gated',
           summary:
-            'Pose-gated X, Y, and Z tilt radial puppets anchored to each pose Hips pivot, plus unified 2048px APL-style Rotation and Avatar Freeze menu icons.',
+            'Tilt a pose along X, Y, and Z around the pose Hips bone and adjust vertical height without editing clips.',
           detail:
-            'Uses a constraint-driven rotation rig anchored to each pose Hips position rather than generic Armature transform curves, paired with redesigned high-contrast Rotation / Tilt X / Y / Z and Avatar Freeze icons clear of VRChat radial badges.',
-          scope: 'BodyRotationRigBuilder, MenuBuilder, Resources',
+            'BodyRotationRigBuilder drives rotation and height through VRCConstraints instead of Armature transform curves. A post-Modular Avatar NDMF pass also assigns rootBone bounds, probeAnchor, and AlwaysAnimate culling on SkinnedMeshRenderers.',
+          files: 'BodyRotationRigBuilder.cs, DataConvertPlugin.cs, APLBodyRotationPreviewDriver.cs',
         },
         {
-          id: 'height-rig',
-          index: '05',
-          title: 'Constraint-driven Height Rig',
+          id: 'inspector-offline',
+          title: 'Inspector foldouts and disabled upstream telemetry',
+          costTag: 'Editor only',
           summary:
-            'Reliable vertical pose offset inside VRChat Humanoid locomotion.',
+            'Category pose lists start collapsed, keep foldout state across edits, and make no external network calls on import.',
           detail:
-            'Aligns height adjustment with the same constraint rig pipeline so height offsets remain stable alongside custom poses, body rotation, and Avatar Freeze.',
-          scope: 'BodyRotationRigBuilder, AnimationLayerBuilder',
-        },
-        {
-          id: 'inspector-foldouts',
-          index: '06',
-          title: 'Inspector foldout defaults, persistence & clean import',
-          summary:
-            'Pose categories start neatly collapsed, preserve foldout state across edits, and upstream version-check/telemetry timeouts are disabled.',
-          detail:
-            'Starts category Pose Lists collapsed by default, preserves _categoryKeys and _poseKeys across SerializedObject updates, guards _poseLists indexing, and disables upstream Google Apps Script version-check/telemetry requests so fresh imports produce zero timeout warnings.',
-          scope: 'AvatarPoseLibraryEditor, TelemetryConfiguration, TelemetrySupport',
+            'AvatarPoseLibraryEditor preserves category and pose foldout keys across SerializedObject edits and fixes out-of-range list inserts. TelemetryConfiguration.asset and LatestVersionService disable upstream Google Apps Script requests so fresh Unity imports emit no timeout warnings.',
+          files: 'AvatarPoseLibraryEditor.cs, TelemetryConfiguration.asset, TelemetrySupport.cs',
         },
       ],
     },
     coreSection: {
-      heading: 'Core APL Capabilities (Original by HhotateA)',
-      lead: 'All upstream Avatar Pose Library features remain intact and compatible with existing pose prefabs.',
+      heading: 'Original Avatar Pose Library features',
+      lead: 'Every feature from HhotateA 1.2.44 works with existing pose prefabs.',
       items: [
         {
-          title: 'Minimal synced parameters',
+          title: 'Low parameter count',
           description:
-            'Combines multiple pose menus into a compact integer parameter budget to preserve VRChat avatar memory.',
+            'Avatar Pose Library combines pose menus into compact integer parameters to preserve VRChat avatar memory.',
         },
         {
           title: 'Automatic pose thumbnails',
           description:
-            'Captures preview thumbnails per animation clip and assigns them to each avatar expression menu automatically.',
+            'The editor captures a preview image for each clip and assigns it to the expression menu.',
         },
         {
-          title: 'Per-pose tracking control',
+          title: 'Per-pose tracking locks',
           description:
-            'Configure tracking locks per clip, from leaving only fingers active to disabling full-body input.',
+            'Control tracking targets per clip, such as hands, head, or full body.',
         },
         {
-          title: 'Component & prefab workflow',
+          title: 'Non-destructive components',
           description:
-            'All configuration lives on components so pose setups stay non-destructive, reusable, and easy to prefab.',
+            'Store configuration on Unity components so pose libraries work as reusable prefabs.',
         },
         {
-          title: 'Natural motion conversion',
+          title: 'Subtle motion synthesis',
           description:
-            'Converts static single-frame poses into subtle, natural motion suited for VRChat photography and video.',
+            'The builder converts single-frame poses into gentle motion suited for VRChat photos and video.',
         },
         {
-          title: 'MIT license & free redistribution',
+          title: 'MIT license',
           description:
-            'Redistribute compatible animations and pose data for commercial or non-commercial projects without permission.',
+            'Redistribute compatible poses and animations in free or commercial projects without permission.',
         },
       ],
     },
     gallery: {
-      heading: 'APL-Compatible BOOTH Items',
-      lead: 'Community pose packs and items registered on HhotateA official APL catalog.',
-      pause: 'Pause scroll',
-      play: 'Resume scroll',
-      registerForm: 'Register an APL-compatible item (BOOTH form)',
+      heading: 'Compatible BOOTH items',
+      lead: 'Pose packs registered in the official Avatar Pose Library catalog by HhotateA.',
+      pause: 'Pause',
+      play: 'Resume',
+      registerForm: 'Register a BOOTH item',
       loading: 'Loading BOOTH catalog...',
-      error: 'Unable to load the BOOTH item feed right now. Check your network and try again.',
+      error: 'Could not load the BOOTH item list right now.',
       retry: 'Retry',
-      fallbackNote: 'Showing cached catalog snapshot because the live BOOTH feed did not respond.',
+      fallbackNote: 'Showing the local catalog snapshot because the live BOOTH feed did not respond.',
     },
     footer: {
-      originalBy: 'Original AvatarPoseLibrary created by',
-      originalName: 'HhotateA (ほたてねこまじん)',
-      coCreatorsPrefix: 'Co-creators:',
+      originalBy: 'Original Avatar Pose Library by',
+      originalName: 'HhotateA',
+      coCreatorsLabel: 'Credits:',
       logoBy: 'Logo by',
       storeBy: 'Store by',
-      forkBy: 'Fork & VPM listing maintained by GeoXTen',
-      license: 'MIT License',
-      privacy: 'Privacy Policy',
-      upstreamRepo: 'Original Repository',
+      forkBy: 'GeoXTen Mod and VPM repository maintained by GeoXTen.',
+      license: 'MIT license',
+      privacy: 'Privacy policy',
+      upstreamRepo: 'Upstream repository',
     },
   },
   ja: {
     nav: {
       install: '導入方法',
-      changes: 'フォーク変更点',
+      changes: '変更点',
       gallery: '対応商品',
       github: 'GitHub',
-      menuOpen: 'ナビゲーションメニューを開く',
-      menuClose: 'ナビゲーションメニューを閉じる',
+      menuOpen: 'メニューを開く',
+      menuClose: 'メニューを閉じる',
+      themeToDark: 'ダークテーマに切り替え',
+      themeToLight: 'ライトテーマに切り替え',
     },
     hero: {
-      title: 'Avatar Pose Library',
-      forkNote: 'GeoXTen Mod VPM リスト（原作：ほたてねこまじん / HhotateA）',
+      eyebrow: 'HhotateA 版 Avatar Pose Library の GeoXTen Mod フォーク',
+      headline: '生ポーズと PhysBone を固定できる VRChat ポーズツール。',
       description:
-        'Unity 上で VRChat 向けのアバター用ポーズを管理・適用するためのツールです。この VPM リポジトリから VCC / ALCOM 経由で GeoXTen Mod 版を導入できます。',
-      addToVcc: 'VCC / ALCOM に追加',
+        'HhotateA 氏制作の Avatar Pose Library をベースにした GeoXTen Mod の VPM リポジトリです。アバター固定、ポスト AAO の PhysBone 静止、スムーズなポーズ遷移、カテゴリ別バリエーションスライダーを追加しています。',
+      addToVcc: 'VCC または ALCOM に追加',
       downloadUnityPkg: 'UnityPackage をダウンロード',
-      manual: 'マニュアル (Wiki)',
-      discordLabel: '公式 APL Discord',
-      boothLabel: 'BOOTH で原作開発を支援',
+      manual: '公式 Wiki',
+      discordLabel: 'HhotateA 公式 Discord',
+      boothLabel: 'BOOTH で原作を支援',
       vpmUrlLabel: 'VPM リポジトリ URL',
       copyUrl: 'URL をコピー',
-      copied: 'コピーしました',
-      releaseLoading: '最新リリースを確認中...',
+      copied: 'コピー済み',
       releaseFallback: 'GitHub Releases を開く',
+    },
+    manifest: {
+      heading: 'パッケージ情報',
+      loading: 'index.json を読み込み中...',
+      errorTitle: 'index.json を読み込めませんでした',
+      errorBody:
+        '通信状況を確認するか、index.json を直接開いてください。上の URL をそのまま VCC または ALCOM へ登録できます。',
+      retry: '再読み込み',
+      empty: 'index.json に登録済みパッケージがありません。',
+      packageId: 'パッケージ ID',
+      displayName: '表示名',
+      version: 'バージョン',
+      unityTarget: '対象 Unity',
+      author: '作者',
+      dependencies: '依存パッケージ',
+      technicalDetails: 'SHA-256 と直接リンク',
+      shaLabel: 'Zip SHA-256',
+      copySha: 'SHA-256 をコピー',
+      directZip: 'VPM zip をダウンロード',
+      rawJson: 'index.json を開く',
     },
     install: {
       heading: '導入方法',
-      lead: 'VCC / ALCOM にリポジトリを追加すると依存パッケージを含めて自動で管理できます。UnityPackage からの手動導入にも対応しています。',
+      lead: 'VCC または ALCOM から追加すると VRChat SDK、NDMF、Modular Avatar が自動で解決されます。UnityPackage の手動インポートにも対応しています。',
       tabs: {
-        vcc: 'VCC / ALCOM',
+        vcc: 'VCC または ALCOM',
         unitypackage: 'UnityPackage',
         cli: 'VPM CLI',
       },
       vccSteps: [
         {
-          title: 'リポジトリを登録する',
-          body: '上の「VCC / ALCOM に追加」をクリックするか、Settings > Packages > Add Repository に index.json の URL を貼り付けて追加します。',
+          title: 'VPM リポジトリを登録する',
+          body: '上の「VCC または ALCOM に追加」をクリックします。手動の場合は Settings、Packages、Add Repository の順に開き index.json の URL を貼り付けてください。',
         },
         {
-          title: 'リストの有効化を確認する',
+          title: 'Selected Repos で有効にする',
           body: 'Selected Repos で「Avatar Pose Library (GeoXTen Mod)」にチェックが入っていることを確認します。',
         },
         {
-          title: 'v1.2.20261206 をプロジェクトへ導入する',
-          body: '対象のアバタープロジェクトを開き、AvatarPoseLibrary (GeoXTen Mod) を追加してください。VRChat SDK・NDMF・Modular Avatar の依存関係は自動で解決されます。',
+          title: 'バージョン 1.2.20261206 を導入する',
+          body: '対象のアバタープロジェクトを開き、AvatarPoseLibrary (GeoXTen Mod) を追加します。必要な VRChat SDK、NDMF、Modular Avatar も自動で導入されます。',
         },
       ],
       vccNote:
-        'パッケージ ID は上流と同一（com.hhotatea.avatar-pose-library）、表示名は「AvatarPoseLibrary (GeoXTen Mod)」、バージョンは 1.2.20261206（安定版・日付形式）として配布されるため、既存のシーンを維持したまま上流 1.2.44 から更新できます。',
+        'パッケージ ID は com.hhotatea.avatar-pose-library のまま、バージョン 1.2.20261206 として配布します。HhotateA 版 1.2.44 から更新しても既存シーンとプレハブを維持します。',
       pkgSteps: [
         {
           title: '依存パッケージを先に導入する',
-          body: 'Unity プロジェクトに下記の VRChat SDK・NDMF・Modular Avatar が入っていることを確認します。',
+          body: '下記の VRChat Avatars SDK、NDMF、Modular Avatar がプロジェクトに入っていることを確認します。',
         },
         {
-          title: '最新の UnityPackage を取得する',
-          body: '上部の「UnityPackage をダウンロード」ボタン、または GeoXTen/AvatarPoseLibrary の Releases から取得します。',
+          title: 'UnityPackage をダウンロードする',
+          body: 'ページ上部の「UnityPackage をダウンロード」または GeoXTen の GitHub Releases から最新ファイルを取得します。',
         },
         {
           title: 'Unity へインポートする',
-          body: 'Unity プロジェクトに .unitypackage をドラッグ＆ドロップし、内容を確認して Import をクリックします。',
+          body: '.unitypackage を Unity エディタへドラッグし、一覧を確認して Import をクリックします。',
         },
       ],
-      pkgDepsLabel: '必要な依存パッケージ',
+      pkgDepsLabel: '必要な依存バージョン',
       cliIntro:
-        'vrc-get や VPM CLI を使ってコマンドラインからリポジトリを追加する場合は、以下を実行します。',
+        'vrc-get または VPM CLI で VPM リポジトリを追加するには次のコマンドを実行します:',
       cliFollowup:
-        '追加後、アバタープロジェクト内で com.hhotatea.avatar-pose-library をインストールしてください。',
+        '追加後、アバタープロジェクトで com.hhotatea.avatar-pose-library をインストールしてください。',
       copyCmd: 'コマンドをコピー',
     },
-    manifest: {
-      heading: 'VPM マニフェスト情報',
-      loading: 'index.json からパッケージ情報を読み込み中...',
-      errorTitle: 'index.json の読み込みに失敗しました',
-      errorBody:
-        'ネットワーク状態を確認するか、下のリンクから直接確認してください。URL 自体は VCC / ALCOM へ登録できます。',
-      retry: '再読み込み',
-      empty: 'このマニフェストには現在パッケージが登録されていません。',
-      packageId: 'パッケージ ID',
-      version: '最新バージョン',
-      listingId: 'リスト ID',
-      author: 'メンテナンス',
-      dependencies: 'VPM 依存関係',
-      technicalDetails: 'SHA-256 とアーカイブリンク',
-      shaLabel: 'アーカイブ SHA-256',
-      copySha: 'SHA-256 をコピー',
-      directZip: 'VPM .zip をダウンロード',
-      rawJson: 'index.json を直接見る',
-    },
-    modSection: {
-      heading: 'GeoXTen Mod での追加・改善点',
-      lead: '上流 1.2.44 をベースに 1.2.20261206 で追加した変更点です。各項目を選択すると実装詳細を確認できます。',
-      scopeLabel: '変更対象',
-      items: [
+    freezeSection: {
+      heading: 'アバター固定と PhysBone 静止',
+      lead: 'Settings メニューの Avatar Freeze をオンにすると、体・指・PhysBone をワールド座標に固定したまま透明状態で自由に移動できます。',
+      tableHeaders: {
+        feature: '機能',
+        cost: '同期コスト',
+        behavior: 'VRChat 上での動作',
+      },
+      rows: [
         {
-          id: 'avatar-freeze',
-          index: '01',
-          title: 'Avatar Freeze / Decoy Clone（52ボーン＋PhysBone完全固定）',
-          summary:
-            '立ち・しゃがみ・伏せ・指・VR/FBT・揺れ物の生ポーズを 1:1 固定したまま透明状態で自由に移動可能（基本 1 bit）。固定中のポーズ切替やラジアル 0% での初期ポーズ復帰、任意の途中参加同期にも対応。',
-          detail:
-            'Settings に Avatar Freeze トグルを追加。最大52ボーン（全身＋両手30指）の FreezeToWorld スナップショットと5ステート制御、ポスト AAO の全 VRCPhysBone 空中静止（+0 bit）、SkinnedMeshRenderer のカリング保護、および任意の 12-bit Freeze Late-Join Sync（±512m、約 1cm / <0.25° 精度）を実装しています。',
-          scope: 'BodyRotationRigBuilder, FreezePhysBoneBuilder, FreezeLateJoinSyncBuilder, AnimationLayerBuilder',
+          feature: '52 ボーン生ポーズ固定',
+          cost: '1 bit',
+          behavior:
+            '立ち、しゃがみ、伏せ、VR、フルトラ、両手 30 指ボーンをネイティブ VRCConstraint の FreezeToWorld でそのまま固定します。解除時にキャッシュを自動消去するため、別の場所へ移動して再固定しても前の場所へ戻りません。',
         },
         {
+          feature: '固定中のポーズ切替と復帰',
+          cost: '追加 0 bit',
+          behavior:
+            '固定したまま離れた場所からポーズ、バリエーションラジアル、ミラー、再生速度を切り替えられます。ラジアルを 0% に戻すかポーズを解除すると最初に固定した姿勢へ戻ります。',
+        },
+        {
+          feature: 'ポスト AAO PhysBone 静止',
+          cost: '追加 0 bit',
+          behavior:
+            'Modular Avatar と Avatar Optimizer の処理後に組み込みます。無効化前に resetWhenDisabled をオフにするため、髪・スカート・尻尾・袖が T ポーズへ戻らず空中の揺れポーズのまま静止します。',
+        },
+        {
+          feature: '途中参加プレイヤー同期',
+          cost: '12 bit、既定オフ',
+          behavior:
+            'Inspector の Freeze Late-Join Sync をオンにすると、半径 512m の範囲で約 1cm・0.25 度未満の精度で固定座標と向きを途中参加プレイヤーへ同期します。初回約 5.8 秒の計測後に Contact は自動停止します。',
+        },
+      ],
+      menuHeading: '同梱の Expression Menu アイコン',
+      menuNote:
+        'VRChat のラジアル表示やバッジと重なっても判別しやすい 2048x2048 の統一アイコンを 5 種類同梱しています。',
+      icons: [
+        {
+          src: './icons/avatarFreeze.png',
+          label: 'Avatar Freeze',
+          note: 'Settings トグル',
+        },
+        {
+          src: './icons/bodyRotation.png',
+          label: 'Rotation',
+          note: 'サブメニュー',
+        },
+        {
+          src: './icons/bodyRotationX.png',
+          label: 'Tilt X',
+          note: 'X 軸ラジアル',
+        },
+        {
+          src: './icons/bodyRotationY.png',
+          label: 'Tilt Y',
+          note: 'Y 軸ラジアル',
+        },
+        {
+          src: './icons/bodyRotationZ.png',
+          label: 'Tilt Z',
+          note: 'Z 軸ラジアル',
+        },
+      ],
+    },
+    modSection: {
+      heading: 'GeoXTen Mod のその他の変更点',
+      lead: 'HhotateA 版 1.2.44 をベースにバージョン 1.2.20261206 へ組み込んだ機能です。',
+      filesLabel: '主な変更ファイル',
+      items: [
+        {
           id: 'smooth-transition',
-          index: '02',
           title: 'ちらつきのないスムーズなポーズ遷移',
+          costTag: '追加 0 bit',
           summary:
-            '遷移時間（既定 0.35 秒）を設定可能にし、AnyState から目的のポーズへ直接クロスフェードすることで切り替え時の瞬間的な戻りを解消しました。',
+            '既定 0.35 秒の設定可能なクロスフェード時間でポーズ間を直接遷移します。',
           detail:
-            'AnimPoseMotion / AnimPoseFx で AnyState -> Pose への直接遷移を構築し、AnimPoseParam をゼロドロップ経路（Pose -> Default -> Reserve）に変更。Inspector から poseTransitionDuration を調整できます。',
-          scope: 'AnimationLayerBuilder, AnimatorBuilder, Inspector',
+            'AnimPoseMotion と AnimPoseFx で AnyState から各 Pose へ直接遷移します。AnimPoseParam は Pose から Default、Reserve へ切り替えるため AnimPoseFlag と AnimPosePlay が一瞬 0 に落ちず、立ち姿勢フリックが発生しません。',
+          files: 'AnimationLayerBuilder.cs, AnimatorBuilder.cs, AvatarPoseLibraryEditor.cs',
         },
         {
           id: 'per-category-slider',
-          index: '03',
-          title: 'カテゴリごとの Variation Slider 切り替え',
+          title: 'カテゴリ別バリエーションスライダー',
+          costTag: '追加 0 bit',
           summary:
-            'カテゴリ単位でサブフォルダ内をラジアルスライダーにするかトグル一覧にするか選択可能。同期パラメーターの追加消費は 0 bit です。',
+            'カテゴリフォルダ単位でラジアルスライダーと通常トグルを個別に選べます。',
           detail:
-            'PoseCategory.useVariationSlider を追加。オンのカテゴリはサブフォルダ内にラジアルパペット、オフのカテゴリは通常トグルを生成します。カテゴリ別の Float / Int はすべて localOnly = true とし、同期済みの AnimPoseFlag に統合しています。',
-          scope: 'MenuBuilder, ParameterBuilder, AnimatorBuilder',
+            'PoseCategory.useVariationSlider でサブメニュー形式を切り替えます。カテゴリ別の Float と Int はすべて localOnly とし、単一の同期済み AnimPoseFlag へ書き込みます。',
+          files: 'MenuBuilder.cs, ParameterBuilder.cs, AnimatorBuilder.cs',
         },
         {
-          id: 'body-rotation',
-          index: '04',
-          title: '体の回転リグ＆アイコン刷新',
+          id: 'body-rotation-height',
+          title: '体の回転リグとコンストレイント高さ調整',
+          costTag: 'ポーズ連動',
           summary:
-            '各ポーズの Hips 基準ピボットで X / Y / Z 傾き調整が可能。Rotation・Tilt X/Y/Z・Avatar Freeze の各アイコンも 2048px の APL 統一デザインに刷新しました。',
+            '各ポーズの Hips を基準に X・Y・Z 軸へ傾け、高さオフセットもクリップ編集なしで調整できます。',
           detail:
-            'Humanoid マッスル制御と競合する Armature 直接カーブを避け、コンストレイント駆動リグで Unity Play Mode と VRChat の両方で動作。VRChat ラジアル表示と重なっても視認しやすい太線アイコンを採用しています。',
-          scope: 'BodyRotationRigBuilder, MenuBuilder, Resources',
+            'BodyRotationRigBuilder が VRCConstraint で回転と高さを制御するため Humanoid マッスルと競合しません。Modular Avatar 統合後の NDMF パスで SkinnedMeshRenderer の bounds、probeAnchor、AlwaysAnimate も自動補正します。',
+          files: 'BodyRotationRigBuilder.cs, DataConvertPlugin.cs, APLBodyRotationPreviewDriver.cs',
         },
         {
-          id: 'height-rig',
-          index: '05',
-          title: 'コンストレイント駆動の身長・高さ調整リグ',
+          id: 'inspector-offline',
+          title: 'Inspector 折りたたみ維持と外部通信の無効化',
+          costTag: 'Editor のみ',
           summary:
-            'VRChat の Humanoid Locomotion 環境でポーズの高さ調整が安定して機能するよう修正しました。',
+            'カテゴリのポーズ一覧は既定で折りたたみ表示となり、編集後も開閉状態を保持します。新規導入時のタイムアウト警告も抑止しています。',
           detail:
-            '体の回転リグと共通のコンストレイント制御に統合することで、ポーズ切り替え・回転・Avatar Freeze と併用しても高さオフセットが崩れないようにしています。',
-          scope: 'BodyRotationRigBuilder, AnimationLayerBuilder',
-        },
-        {
-          id: 'inspector-foldouts',
-          index: '06',
-          title: 'Inspector 既定折りたたみ・状態維持＆タイムアウト警告解消',
-          summary:
-            'コンポーネント選択時は全カテゴリを折りたたんだ状態で開始し、編集時も開閉状態を維持。新規導入時の上流バージョン確認タイムアウト警告も無効化しました。',
-          detail:
-            'Pose List の既定折りたたみと _categoryKeys / _poseKeys 保持・境界チェックに加え、TelemetryConfiguration および C# 側で上流 Google Apps Script 通信を無効化し、クリーンにインポートできます。',
-          scope: 'AvatarPoseLibraryEditor, TelemetryConfiguration, TelemetrySupport',
+            'AvatarPoseLibraryEditor で折りたたみキーを維持しリスト境界エラーを修正しました。さらに TelemetryConfiguration.asset と LatestVersionService で上流 Google Apps Script への通信を無効化し、オフラインや新規プロジェクトでも警告なしでインポートできます。',
+          files: 'AvatarPoseLibraryEditor.cs, TelemetryConfiguration.asset, TelemetrySupport.cs',
         },
       ],
     },
     coreSection: {
-      heading: 'APL 基本機能（原作：HhotateA）',
-      lead: 'オリジナルの Avatar Pose Library が持つ機能と既存プレハブとの互換性をそのまま維持しています。',
+      heading: 'Avatar Pose Library の基本機能',
+      lead: 'HhotateA 版 1.2.44 のすべての機能と既存プレハブの互換性を維持しています。',
       items: [
         {
-          title: 'パラメーター最適化',
+          title: '少ないパラメーター消費',
           description:
-            '複数のメニューを自動で統合し、アバターの同期パラメーター消費量を最小限に抑えます。',
+            '複数のポーズメニューを最小限の Int パラメーターへ統合し、アバターのメモリ消費を抑えます。',
         },
         {
           title: 'サムネイル自動撮影',
           description:
-            'ポーズごとに自動でサムネイルを撮影し、アバター別のメニュー画像を差し替えます。',
+            'ポーズごとに自動でサムネイルを撮影し、Expression Menu アイコンへ割り当てます。',
         },
         {
-          title: '細やかなトラッキング制御',
+          title: 'ポーズ別のトラッキング制御',
           description:
-            '指だけを動かしたり全身入力を無効化するなど、ポーズ単位でトラッキング設定を変更できます。',
+            '指だけを残す設定や全身トラッキング停止など、クリップ単位で制御できます。',
         },
         {
-          title: 'コンポーネントで設定完了',
+          title: '非破壊コンポーネント設計',
           description:
-            '設定はコンポーネントベースで完結し、非破壊のままプレハブ化して再利用できます。',
+            '設定はコンポーネントに完結するため、プレハブとして別のアバターへそのまま再利用できます。',
         },
         {
-          title: 'より人間らしい動きに変換',
+          title: '自然な揺らぎモーション変換',
           description:
-            '動きのないポーズを、動画や写真撮影に適した自然な動きへ自動で変換します。',
+            '静止ポーズを写真や動画撮影に適した自然な動きへ自動変換します。',
         },
         {
-          title: 'MIT ライセンス・再配布 OK',
+          title: 'MIT ライセンス',
           description:
-            '本ツールに対応したアニメーションやポーズデータを、商用・非商用問わず許諾なしで配布できます。',
+            '商用・非商用を問わず、対応ポーズやアニメーションの配布に許諾なしで組み込めます。',
         },
       ],
     },
     gallery: {
-      heading: 'APL 対応商品（BOOTH）',
-      lead: 'HhotateA 氏の公式 APL 対応商品カタログに登録されているポーズ・アイテム一覧です。',
-      pause: 'スクロールを一時停止',
-      play: 'スクロールを再開',
-      registerForm: 'APL 対応商品登録フォーム',
-      loading: 'BOOTH 対応商品を読み込み中...',
-      error: '対応商品一覧の取得に失敗しました。通信状況を確認して再読み込みしてください。',
+      heading: '対応 BOOTH 商品',
+      lead: 'HhotateA 氏の公式 Avatar Pose Library カタログに登録されているポーズ集です。',
+      pause: '一時停止',
+      play: '再開',
+      registerForm: '対応商品を登録する',
+      loading: 'BOOTH カタログを読み込み中...',
+      error: 'BOOTH 商品一覧を読み込めませんでした。',
       retry: '再読み込み',
-      fallbackNote: '外部フィードに接続できなかったため、ローカルのカタログ一覧を表示しています。',
+      fallbackNote: '外部フィードに接続できなかったためローカルのスナップショットを表示しています。',
     },
     footer: {
-      originalBy: '原作 AvatarPoseLibrary 制作：',
+      originalBy: '原作 Avatar Pose Library:',
       originalName: 'ほたてねこまじん (HhotateA)',
-      coCreatorsPrefix: '共同製作：',
+      coCreatorsLabel: '制作協力:',
       logoBy: 'ロゴ',
       storeBy: 'ストア',
-      forkBy: 'フォーク・VPM リスト管理：GeoXTen',
+      forkBy: 'GeoXTen Mod と VPM リポジトリは GeoXTen が管理しています。',
       license: 'MIT ライセンス',
       privacy: 'プライバシーポリシー',
-      upstreamRepo: 'オリジナルリポジトリ',
+      upstreamRepo: '原作リポジトリ',
     },
   },
 };

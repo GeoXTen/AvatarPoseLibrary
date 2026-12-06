@@ -181,3 +181,39 @@ export function DiscordMark({ className, ...props }: IconProps) {
     </svg>
   );
 }
+
+export function SunIcon({ className, ...props }: IconProps) {
+  return (
+    <svg
+      viewBox="0 0 18 18"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.6"
+      strokeLinecap="square"
+      aria-hidden="true"
+      className={className}
+      {...props}
+    >
+      <circle cx="9" cy="9" r="3.4" />
+      <path d="M9 1.8v1.8M9 14.4v1.8M1.8 9h1.8M14.4 9h1.8M3.9 3.9l1.3 1.3M12.8 12.8l1.3 1.3M14.1 3.9l-1.3 1.3M5.2 12.8l-1.3 1.3" />
+    </svg>
+  );
+}
+
+export function MoonIcon({ className, ...props }: IconProps) {
+  return (
+    <svg
+      viewBox="0 0 18 18"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.6"
+      strokeLinecap="square"
+      strokeLinejoin="miter"
+      aria-hidden="true"
+      className={className}
+      {...props}
+    >
+      <path d="M14.8 11.2A6.2 6.2 0 0 1 6.8 3.2a6.4 6.4 0 1 0 8 8Z" />
+    </svg>
+  );
+}

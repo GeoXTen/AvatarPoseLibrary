@@ -1,31 +1,41 @@
 <!DOCTYPE html>
-<html lang="ja">
+<html lang="ja" data-theme="light">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta
     name="description"
-    content="Avatar Pose Libraryの利用状況データとエラーレポートに関するプライバシーポリシー"
+    content="Avatar Pose Library (GeoXTen Mod) のプライバシーとテレメトリ設定に関する案内"
   >
-  <title>プライバシーポリシー | AvatarPoseLibrary</title>
+  <title>プライバシーポリシー | Avatar Pose Library</title>
   <link rel="icon" href="icon.ico">
   <link rel="stylesheet" href="style.css">
   <link
-    href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+Antique&display=swap"
+    href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Zen+Kaku+Gothic+Antique:wght@400;500;700&display=swap"
     rel="stylesheet"
   >
+  <script>
+    (function () {
+      try {
+        var saved = localStorage.getItem('apl-theme');
+        if (saved === 'dark' || saved === 'light') {
+          document.documentElement.setAttribute('data-theme', saved);
+        }
+      } catch (e) {}
+    })();
+  </script>
 </head>
 <body>
   <header class="header">
     <div class="container header-container">
       <a class="logo" href="./">
-        <img src="icon.ico" alt="APL Logo" class="icon">
-        <span>AvatarPoseLibrary</span>
+        <img src="icon.ico" alt="" width="26" height="26" class="icon">
+        <span>Avatar Pose Library</span>
       </a>
       <nav>
         <ul class="nav-links">
           <li><a href="./">ホーム</a></li>
-          <li><a href="https://github.com/HhotateA/AvatarPoseLibrary">GitHub</a></li>
+          <li><a href="https://github.com/GeoXTen/AvatarPoseLibrary">GitHub</a></li>
         </ul>
       </nav>
     </div>
@@ -34,18 +44,25 @@
   <main class="policy-page">
     <article class="container policy-content">
       <h1>Avatar Pose Library プライバシーポリシー</h1>
-      <p class="policy-updated">最終更新日: 2026年7月23日</p>
+      <p class="policy-updated">最終更新日: 2026年12月6日</p>
+
+      <div class="policy-notice">
+        <p>
+          <strong>GeoXTen Mod の既定設定:</strong>
+          このフォークでは <code>Resources/TelemetryConfiguration.asset</code> および C# コード側で、上流の自動バージョン確認と利用状況テレメトリを既定で無効化しています（<code>logEventsEnabled = false</code>、<code>errorReportsEnabled = false</code>）。Unity へのインポート時やビルド時に外部サーバーへデータを送信しません。以下は原作 HhotateA 版の参考ポリシーです。
+        </p>
+      </div>
 
       <p>
-        Avatar Pose Library（以下「APL」）は、利用状況の把握、品質改善、不具合調査のために、
-        Unity Editor上から次の情報を送信します。APLは、送信先が設定されていない場合や、
+        原作の Avatar Pose Library（以下「APL」）は、利用状況の把握、品質改善、不具合調査のために、
+        送信が有効な設定の場合のみ Unity Editor 上から次の情報を送信します。送信先が設定されていない場合や、
         初回の選択が完了する前には情報を送信しません。
       </p>
 
       <section>
-        <h2>1. 送信モード</h2>
+        <h2>1. 原作の送信モード</h2>
         <p>
-          初回起動時に、次のいずれかを選択できます。選択内容は
+          送信が有効なビルドでは初回起動時に次を選択できます。選択内容は
           <code>Tools &gt; Avatar Pose Library &gt; Privacy Settings</code>
           から変更できます。
         </p>
@@ -57,7 +74,7 @@
           <li>イベント種別（起動、バージョン変更、ビルド成功、ビルド失敗）</li>
         </ul>
         <p>
-          識別子はUnity Editorの設定領域に保存され、月間利用環境数を重複なく集計する目的で使用します。
+          識別子は Unity Editor の設定領域に保存され、月間利用環境数を重複なく集計する目的で使用します。
           VRChatアカウント、端末名、プロジェクト名、アバター名、ファイル名は送信しません。
           識別子と許諾状態は
           <code>Tools &gt; Avatar Pose Library &gt; Reset analytics and consent</code>
@@ -74,7 +91,7 @@
           <li>ビルド失敗時の処理段階と例外の種類</li>
         </ul>
 
-        <p>APLの処理中に捕捉した例外については、さらに次のエラーレポートを自動送信します。</p>
+        <p>APLの処理中に捕捉した例外については、さらに次のエラーレポートを送信します。</p>
         <ul>
           <li>発生日時、APL専用ランダム識別子、各ソフトウェアのバージョン、Editorのプラットフォーム</li>
           <li>ビルド統計と、APL設定値のうち機能の利用有無および件数</li>
@@ -83,64 +100,21 @@
         <p>
           エラーレポートには、APLが収集項目として追加するプロジェクト名、アバター名、
           オブジェクト名、アセットパスは含みません。ただし、外部ライブラリが生成した
-          例外メッセージ自体に、利用環境の情報やパスが含まれる可能性があります。
-        </p>
-        <p>
-          「最小限のみ」を選択中にAPLの例外が発生した場合は、設定値とエラー内容を送信するか
-          再確認します。同意すると、そのレポートを送信し、以後は「詳細送信を許可」として扱います。
+          例外メッセージ自体に利用環境の情報やパスが含まれる場合があります。
         </p>
       </section>
 
       <section>
-        <h2>2. 送信のタイミング</h2>
-        <ul>
-          <li>Unity EditorでAPLが読み込まれたとき</li>
-          <li>APLのバージョン変更を検出したとき</li>
-          <li>APLコンポーネントを含むアバターのビルドが成功または失敗したとき</li>
-          <li>APLの対象処理で例外を捕捉したとき（詳細送信のみ）</li>
-        </ul>
+        <h2>2. 原作の保管先とお問い合わせ</h2>
         <p>
-          Unity Editor自体のクラッシュや、APLの対象外で発生した例外は収集しません。
-        </p>
-      </section>
-
-      <section>
-        <h2>3. 利用目的</h2>
-        <ul>
-          <li>
-            利用状況データは、APLの改善、利用環境数や機能の利用傾向の集計、
-            互換性の確認、および広報に利用します。
-          </li>
-          <li>
-            詳細なエラーレポートは、不具合の再現、原因調査、および修正のため、
-            運営者が管理する受信先へ送信します。
-          </li>
-          <li>
-            APLが送信するデータには、地域情報や広告識別子を含めません。
-            収集した情報を、個人を特定する目的で使用することはありません。
-          </li>
-        </ul>
-      </section>
-
-      <section>
-        <h2>4. 保管と第三者サービス</h2>
-        <p>
-          通常ログの保管と処理にはGoogle Analytics 4、エラーレポートの保管と処理には運営者が管理する受信先を利用します。
-          各サービスによる処理には、それぞれの利用規約およびプライバシーポリシーが適用されます。
-        </p>
-        <p>
-          運営者は、エラーレポートを不具合調査に必要な期間に限り保管し、
-          不要になったものから削除します。法令上必要な場合を除き、収集した情報を広告、
-          販売、または本ポリシーに記載のない目的で第三者へ提供しません。
-        </p>
-      </section>
-
-      <section>
-        <h2>5. お問い合わせ</h2>
-        <p>
-          本ポリシーおよび送信データに関する問い合わせは、
+          原作版の通常ログは Google Analytics 4、エラーレポートは原作運営者が管理する受信先で処理されます。
+          GeoXTen Mod に関する不具合報告は
+          <a href="https://github.com/GeoXTen/AvatarPoseLibrary/issues">
+            GeoXTen/AvatarPoseLibrary の Issues
+          </a>
+          、原作版に関する問い合わせは
           <a href="https://github.com/HhotateA/AvatarPoseLibrary/issues">
-            AvatarPoseLibraryのGitHub Issues
+            HhotateA/AvatarPoseLibrary の Issues
           </a>
           から連絡してください。
         </p>
@@ -149,8 +123,8 @@
   </main>
 
   <footer>
-    <p><small>Site created by <a href="https://www.hhotatea.com/">ほたてねこまじん</a></small></p>
-    <p><small><a href="./">AvatarPoseLibraryへ戻る</a></small></p>
+    <p><small>Original site by <a href="https://www.hhotatea.com/">HhotateA</a></small></p>
+    <p><small><a href="./">Avatar Pose Library へ戻る</a></small></p>
   </footer>
 </body>
 </html>
