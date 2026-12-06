@@ -12,13 +12,13 @@ export default defineConfig({
     assetsDir: 'assets',
     rollupOptions: {
       output: {
-        entryFileNames: 'assets/apl-site.js',
-        chunkFileNames: 'assets/apl-[name].js',
+        entryFileNames: 'assets/apl-site-[hash].js',
+        chunkFileNames: 'assets/apl-[name]-[hash].js',
         assetFileNames: (assetInfo) => {
           if (assetInfo.name && assetInfo.name.endsWith('.css')) {
-            return 'assets/apl-site.css';
+            return 'assets/apl-site-[hash][extname]';
           }
-          return 'assets/[name][extname]';
+          return 'assets/[name]-[hash][extname]';
         },
       },
     },
