@@ -6,6 +6,8 @@ namespace com.hhotatea.avatar_pose_library.model
     {
         public const string BaseName = "AvatarPoseLibrary";
         public const string OnPlayParamPrefix = "AnimPosePlay";
+        public const string TrackingReadyParamPrefix = "AnimPoseTrackingReady";
+        public const string TrackingActiveParamPrefix = "AnimPoseTrackingActive";
         public const string DummyParamPrefix = "AnimPoseDummy";
 
         /// <summary>
@@ -81,7 +83,8 @@ namespace com.hhotatea.avatar_pose_library.model
         // Guid（パラメーター名）には影響しないため、既存のアバターの設定は維持されます。
         // Bumped to 33: Added post-AAO VRCPhysBone freeze (disables all PhysBones with resetWhenDisabled=false
         // so hair/skirts/tails/clothes freeze 1:1 in their live mid-air pose with 0 jitter/grab/droop, 0 extra synced bits).
-        public const string AssetCacheVersion = "33";
+        // 34 regenerates FX controllers with tracking selections held until Reset.
+        public const string AssetCacheVersion = "34";
 
         // ランタイム回転ラジアルの分解能。0..1 をこの段数で分割します。
         //
