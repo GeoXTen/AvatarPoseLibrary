@@ -289,13 +289,17 @@ namespace com.hhotatea.avatar_pose_library.logic
                 resetState.writeDefaultValues = writeDefault;
                 resetState.motion = MotionBuilder.FrameAnimation;
                 var trackingOffParam = resetState.AddSafeParameterDriver();
-                foreach (var prefix in new[] {
+                // Leaving a pose releases IK without erasing the menu selections.
+                var release = poseLibrary.enableTrackingParam
+                    ? new[] { ConstVariables.TrackingActiveParamPrefix }
+                    : new[] {
                         ConstVariables.HeadParamPrefix,
-                            ConstVariables.ArmParamPrefix,
-                            ConstVariables.FootParamPrefix,
-                            ConstVariables.FingerParamPrefix,
-                            ConstVariables.BaseParamPrefix
-                    })
+                        ConstVariables.ArmParamPrefix,
+                        ConstVariables.FootParamPrefix,
+                        ConstVariables.FingerParamPrefix,
+                        ConstVariables.BaseParamPrefix
+                    };
+                foreach (var prefix in release)
                 {
                     trackingOffParam.parameters.Add(new VRC_AvatarParameterDriver.Parameter
                     {
@@ -341,15 +345,33 @@ namespace com.hhotatea.avatar_pose_library.logic
                             poseLibrary.Guid);
                     }
                 }
+
+                // Keep the pose FX layer at index 1 for the face layer control.
+                if (poseLibrary.enableTrackingParam)
+                {
+                    result.AddParameter($"{ConstVariables.TrackingReadyParamPrefix}_{poseLibrary.Guid}", AnimatorControllerParameterType.Bool);
+                    result.AddParameter($"{ConstVariables.TrackingActiveParamPrefix}_{poseLibrary.Guid}", AnimatorControllerParameterType.Bool);
+                    result.AddLayer(builder.TrackingDefaultsLayer());
+                }
             }
 
             // その他の変数レイヤー
-            result.AddLayer(builder.ConstantTrackingLayer(TrackingType.Base, $"{ConstVariables.BaseParamPrefix}_{poseLibrary.Guid}", poseLibrary.Guid));
-            result.AddLayer(builder.ConstantTrackingLayer(TrackingType.Head, $"{ConstVariables.HeadParamPrefix}_{poseLibrary.Guid}", poseLibrary.Guid));
-            result.AddLayer(builder.ConstantTrackingLayer(TrackingType.Arm, $"{ConstVariables.ArmParamPrefix}_{poseLibrary.Guid}", poseLibrary.Guid));
-            result.AddLayer(builder.ConstantTrackingLayer(TrackingType.Foot, $"{ConstVariables.FootParamPrefix}_{poseLibrary.Guid}", poseLibrary.Guid));
-            result.AddLayer(builder.ConstantTrackingLayer(TrackingType.Finger, $"{ConstVariables.FingerParamPrefix}_{poseLibrary.Guid}", poseLibrary.Guid));
-            result.AddLayer(builder.ActiveTrackingLayer(TrackingType.Face, $"{ConstVariables.FaceParamPrefix}_{poseLibrary.Guid}", poseLibrary.Guid));
+            void AddTracking(TrackingType type, string prefix)
+            {
+                var param = $"{prefix}_{poseLibrary.Guid}";
+                if (poseLibrary.enableTrackingParam && poseLibrary.enableFxAnimator)
+                    result.AddLayer(builder.ActiveTrackingLayer(type, param, poseLibrary.Guid, ConstVariables.TrackingActiveParamPrefix));
+                else if (type == TrackingType.Face)
+                    result.AddLayer(builder.ActiveTrackingLayer(type, param, poseLibrary.Guid));
+                else
+                    result.AddLayer(builder.ConstantTrackingLayer(type, param, poseLibrary.Guid));
+            }
+            AddTracking(TrackingType.Base, ConstVariables.BaseParamPrefix);
+            AddTracking(TrackingType.Head, ConstVariables.HeadParamPrefix);
+            AddTracking(TrackingType.Arm, ConstVariables.ArmParamPrefix);
+            AddTracking(TrackingType.Foot, ConstVariables.FootParamPrefix);
+            AddTracking(TrackingType.Finger, ConstVariables.FingerParamPrefix);
+            AddTracking(TrackingType.Face, ConstVariables.FaceParamPrefix);
             result.AddLayer(builder.ConstantTrackingLayer(TrackingType.Mirror, $"{ConstVariables.MirrorParamPrefix}_{poseLibrary.Guid}", poseLibrary.Guid));
             result.AddLayer(builder.ResetLayer($"{ConstVariables.ResetParamPrefix}_{poseLibrary.Guid}", poseLibrary));
 

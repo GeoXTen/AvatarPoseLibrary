@@ -51,6 +51,11 @@ namespace com.hhotatea.avatar_pose_library.logic
                     value = 0,
                 });
             }
+            if (poseLibrary.enableTrackingParam && poseLibrary.enableFxAnimator)
+            {
+                SetTrackingFlag(paramReset, ConstVariables.TrackingReadyParamPrefix, poseLibrary.Guid, false);
+                SetTrackingFlag(paramReset, ConstVariables.TrackingActiveParamPrefix, poseLibrary.Guid, false);
+            }
             foreach (var parameter in new String[] {
                     ConstVariables.OnPlayParamPrefix,
                     ConstVariables.HeadParamPrefix,
@@ -364,12 +369,13 @@ namespace com.hhotatea.avatar_pose_library.logic
             Mirror
         }
 
-        public AnimatorControllerLayer ActiveTrackingLayer(TrackingType type, string param, string guid)
+        public AnimatorControllerLayer ActiveTrackingLayer(TrackingType type, string param, string guid,
+            string activePrefix = ConstVariables.OnPlayParamPrefix)
         {
             return TrackingLayer(type, param, guid,
                 (layer, offToOn, onToOff, onState, offState) =>
                 {
-                    AnimatorUtility.CreateActiveTransition(onState, offToOn, onToOff, param, $"{ConstVariables.OnPlayParamPrefix}_{guid}");
+                    AnimatorUtility.CreateActiveTransition(onState, offToOn, onToOff, param, $"{activePrefix}_{guid}");
                     AnimatorUtility.CreateLoopTransition(onState, $"{ConstVariables.DummyParamPrefix}_{guid}", true);
                 });
         }
@@ -1221,6 +1227,84 @@ namespace com.hhotatea.avatar_pose_library.logic
             return layer;
         }
 
+        private static void SetTrackingFlag(VRCAvatarParameterDriver driver, string prefix, string guid, bool value)
+        {
+            driver.parameters.Add(new VRC_AvatarParameterDriver.Parameter
+            {
+                type = VRC_AvatarParameterDriver.ChangeType.Set,
+                name = $"{prefix}_{guid}",
+                value = value ? 1f : 0f,
+            });
+        }
+
+        private static void SetTrackingDefaults(TrackingSetting tracking, string guid,
+            VRCAvatarParameterDriver driver, VRCAvatarParameterDriver syncedDriver)
+        {
+            SetTrackingFlag(driver, ConstVariables.HeadParamPrefix, guid, tracking.head);
+            SetTrackingFlag(driver, ConstVariables.ArmParamPrefix, guid, tracking.arm);
+            SetTrackingFlag(driver, ConstVariables.FootParamPrefix, guid, tracking.foot);
+            SetTrackingFlag(driver, ConstVariables.BaseParamPrefix, guid, tracking.locomotion);
+            SetTrackingFlag(syncedDriver, ConstVariables.FingerParamPrefix, guid, tracking.finger);
+            SetTrackingFlag(syncedDriver, ConstVariables.FaceParamPrefix, guid, tracking.fx);
+        }
+
+        private static AnimatorCondition[] PoseFlagConditions(int[] flags, string guid) =>
+            flags.Select((flag, i) => new AnimatorCondition
+            {
+                mode = AnimatorConditionMode.Equals,
+                parameter = $"{ConstVariables.FlagParamPrefix}_{guid}_{i}",
+                threshold = flag,
+            }).ToArray();
+
+        // Only the explicit menu Reset clears Ready, even if all toggles are off.
+        public AnimatorControllerLayer TrackingDefaultsLayer()
+        {
+            string guid = poseLibrary_.Guid;
+            string ready = $"{ConstVariables.TrackingReadyParamPrefix}_{guid}";
+            var machine = new AnimatorStateMachine();
+            var idle = machine.AddState("Idle");
+            idle.motion = MotionBuilder.FrameAnimation;
+            idle.writeDefaultValues = writeDefault_;
+
+            var idleTransition = machine.AddAnyStateTransition(idle);
+            idleTransition.canTransitionToSelf = false;
+            idleTransition.hasExitTime = false;
+            idleTransition.conditions = IdleExitConditions(guid);
+            ConfigurePoseTransition(idleTransition, 0f);
+
+            // Share one state per preset. Remote avatars use pose defaults for
+            // unsynced channels and receive Deep Sync values from the owner.
+            var presets = poseLibrary_.categories.SelectMany(c => c.poses).GroupBy(p =>
+            {
+                var t = p.tracking;
+                return (t.head, t.arm, t.foot, t.locomotion, t.finger, t.fx);
+            });
+            foreach (var preset in presets)
+            {
+                var state = machine.AddState($"Defaults_{preset.First().Index}");
+                state.writeDefaultValues = writeDefault_;
+                state.motion = MotionBuilder.FrameAnimation;
+                var driver = state.AddSafeParameterDriver();
+                var owner = state.AddSafeParameterDriver();
+                owner.localOnly = true;
+                SetTrackingDefaults(preset.First().tracking, guid, driver, poseLibrary_.enableDeepSync ? owner : driver);
+                SetTrackingFlag(owner, ConstVariables.TrackingReadyParamPrefix, guid, true);
+
+                foreach (var pose in preset)
+                {
+                    var enter = machine.AddAnyStateTransition(state);
+                    enter.canTransitionToSelf = false;
+                    enter.hasExitTime = false;
+                    enter.AddCondition(AnimatorConditionMode.IfNot, 0f, ready);
+                    enter.AddCondition(AnimatorConditionMode.IfNot, 0f, $"{ConstVariables.ResetParamPrefix}_{guid}");
+                    foreach (var flag in PoseFlagConditions(pose.GetAnimatorFlag(), guid))
+                        enter.AddCondition(flag.mode, flag.threshold, flag.parameter);
+                    ConfigurePoseTransition(enter, 0f);
+                }
+            }
+            return new AnimatorControllerLayer { name = ready, stateMachine = machine, defaultWeight = 0f };
+        }
+
         public void AddFxLayer(
             PoseEntry pose,
             AnimatorControllerLayer layer,
@@ -1238,16 +1322,6 @@ namespace com.hhotatea.avatar_pose_library.logic
             var flags = pose.GetAnimatorFlag();
             var anim = MotionBuilder.SafeAnimation(pose.animationClip, pose.beforeAnimationClip, pose.afterAnimationClip);
 
-            // トラッキング設定用のオブジェクト
-            var trackingMap = new (bool enabled, string prefix)[] {
-                (pose.tracking.head, ConstVariables.HeadParamPrefix),
-                (pose.tracking.arm, ConstVariables.ArmParamPrefix),
-                (pose.tracking.foot, ConstVariables.FootParamPrefix),
-                (pose.tracking.finger, ConstVariables.FingerParamPrefix),
-                (pose.tracking.locomotion, ConstVariables.BaseParamPrefix),
-                (pose.tracking.fx, ConstVariables.FaceParamPrefix)
-            };
-
             // メインステートの作成
             var poseState = layer.stateMachine.AddState("Pose_" + pose.Value.ToString());
             poseState.writeDefaultValues = writeDefault_;
@@ -1255,14 +1329,13 @@ namespace com.hhotatea.avatar_pose_library.logic
             poseState.mirrorParameter = $"{ConstVariables.MirrorParamPrefix}_{guid}";
             poseState.motion = anim.MakeFxAnim(pose.tracking.loop);
             var trackingOnParam = poseState.AddSafeParameterDriver();
-            foreach (var (enabled, prefix) in trackingMap)
+            if (poseLibrary_.enableTrackingParam)
             {
-                trackingOnParam.parameters.Add(new VRC_AvatarParameterDriver.Parameter
-                {
-                    type = VRC_AvatarParameterDriver.ChangeType.Set,
-                    name = $"{prefix}_{guid}",
-                    value = enabled ? 1f : 0f,
-                });
+                SetTrackingFlag(trackingOnParam, ConstVariables.TrackingActiveParamPrefix, guid, true);
+            }
+            else
+            {
+                SetTrackingDefaults(pose.tracking, guid, trackingOnParam, trackingOnParam);
             }
             if (isMove)
             {
@@ -1274,12 +1347,7 @@ namespace com.hhotatea.avatar_pose_library.logic
                     poseState, pose.tracking.loop, guid);
             }
 
-            AnimatorCondition[] inTransition = flags.Select((flag, i) => new AnimatorCondition
-            {
-                mode = AnimatorConditionMode.Equals,
-                parameter = $"{ConstVariables.FlagParamPrefix}_{guid}_{i}",
-                threshold = flag,
-            }).ToArray();
+            AnimatorCondition[] inTransition = PoseFlagConditions(flags, guid);
 
             // 侵入経路
             var transitionDuration = PoseTransitionDuration;
