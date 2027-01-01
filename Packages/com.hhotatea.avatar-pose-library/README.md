@@ -6,6 +6,12 @@
 
 ---
 
+## Trackings (v1.2.20270102)
+
+Trackings メニューと FX Animator を有効にすると、最初のポーズの設定を引き継ぎます。頭・腕・指・足・移動・表情の設定は、ポーズやカテゴリを切り替えても保持されます。ポーズを解除すると体の制御が戻ります。**APL Reset** を押すと、次に選んだポーズの初期設定が適用されます。
+
+With the Trackings menu and FX Animator enabled, the first pose supplies the initial settings. Head, Arm, Finger, Foot, Locomotion and Face selections carry over across poses, categories and variation sliders, even with all six toggles off. Stopping a pose releases control while keeping the selections for this avatar session. **APL Reset** clears them so the next pose uses its own defaults. No extra synced parameters are required.
+
 ## 📦 導入方法 / Installation
 
 ### 1. VCC / ALCOM 経由での導入（推奨 / Recommended）
